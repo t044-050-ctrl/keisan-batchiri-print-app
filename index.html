@@ -5,14 +5,13 @@
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>計算ばっちりプリントアプリ</title>
- <meta property="og:title" content="計算ばっちりプリントアプリ">
-    <meta property="og:description" content="【算数】前学年の復習ができる計算習熟アプリです。">
-    <meta property="og:type" content="website">
   <!-- ＋－×÷を使ったかわいいファビコン（タブアイコン） -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='16' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='3'/%3E%3Crect x='7' y='7' width='23' height='23' rx='7' fill='%23ff6b6b'/%3E%3Cpath d='M18.5 12.5v12M12.5 18.5h12' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Crect x='34' y='7' width='23' height='23' rx='7' fill='%234ecdc4'/%3E%3Cpath d='M39.5 18.5h12' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Crect x='7' y='34' width='23' height='23' rx='7' fill='%23ffd166'/%3E%3Cpath d='M14 41l9 9M23 41l-9 9' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Crect x='34' y='34' width='23' height='23' rx='7' fill='%235c7cfa'/%3E%3Cpath d='M39.5 45.5h12' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Ccircle cx='45.5' cy='40.2' r='2.1' fill='%23fff'/%3E%3Ccircle cx='45.5' cy='50.8' r='2.1' fill='%23fff'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- スクリーンショット撮影用ライブラリ -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- PDFダウンロード用ライブラリ -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <!-- 0に斜線が入らない丸ゴシックフォント（M PLUS Rounded 1c） -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -545,6 +544,21 @@
             </div>
           </div>
 
+          <div class="rounded-xl bg-white border border-emerald-200 p-3 space-y-2">
+            <label for="teacher-gas-url" class="block text-xs font-extrabold text-emerald-900">④ あなた専用の結果保存先（GASウェブアプリURL）</label>
+            <div class="flex flex-wrap gap-2">
+              <input id="teacher-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 min-w-0 rounded-lg border border-emerald-300 px-3 py-2 text-xs font-num" />
+              <button type="button" onclick="saveGasEndpoint()" class="px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-extrabold">保存・接続</button>
+              <button type="button" onclick="refreshGasTeacherRecords(true)" class="px-3 py-2 rounded-lg bg-slate-700 text-white text-xs font-extrabold">結果を更新</button>
+            </div>
+            <label for="teacher-gas-key" class="block text-xs font-extrabold text-emerald-900">担任用閲覧キー（GASコードと同じ値）</label>
+            <input id="teacher-gas-key" type="password" autocomplete="off" placeholder="先生だけが知るキー" class="w-full rounded-lg border border-emerald-300 px-3 py-2 text-xs" />
+            <button type="button" onclick="generateTeacherGasCode()" class="px-3 py-2 rounded-lg bg-indigo-700 text-white text-xs font-extrabold">🔐 キーを作成してGASコードを表示</button>
+            <textarea id="teacher-gas-code" readonly class="hidden w-full h-64 rounded-lg border border-slate-300 p-3 font-mono text-[11px]"></textarea>
+            <p id="teacher-gas-code-help" class="hidden text-[11px] text-slate-600">表示されたコードをすべてコピーし、Apps Scriptのコード画面へ貼り付けて保存してください。</p>
+            <p class="text-[11px] text-slate-600">先生ごとに作成したスプレッドシートのGAS URLと閲覧キーを登録します。児童用リンクには閲覧キーを含めません。登録後、児童用リンクをコピーし直して配付してください。</p>
+            <p id="gas-connection-status" class="text-[11px] font-bold text-slate-600">GAS未設定：結果は端末内だけに保存されます。</p>
+          </div>
           <!-- 生成された配付用URL＆担任用管理URL -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
             <!-- 児童に送るアドレス -->
@@ -588,9 +602,41 @@
           </label>
         </div>
 
+        <!-- ばっちり復習プリント作成＆ダウンロードパネル（集計対象と単元別つまずきチェックの間に配置） -->
+        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-800">🖨️ ばっちり復習プリント作成</h3>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+            <div class="md:col-span-4 space-y-1">
+              <label for="batchiri-print-mode" class="block text-xs font-extrabold text-slate-700">出題モード</label>
+              <select id="batchiri-print-mode" onchange="onBatchiriPrintModeChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500">
+                <option value="weak15">A: つまずき上位15単元からランダム5問</option>
+                <option value="single_unit">B: 指定した単元から5問作成</option>
+              </select>
+            </div>
+
+            <div id="batchiri-unit-select-wrap" class="md:col-span-5 space-y-1 hidden">
+              <label for="batchiri-target-unit" class="block text-xs font-extrabold text-slate-700">出題する単元を選択</label>
+              <select id="batchiri-target-unit" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500"></select>
+            </div>
+
+            <div id="batchiri-btn-wrap" class="md:col-span-8 flex flex-wrap items-center gap-2">
+              <button type="button" onclick="downloadBatchiriReviewPdf()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition flex items-center justify-center gap-2">
+                <span>📄 ばっちり復習プリント PDFをダウンロード（問題＆こたえ）</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- 単元別つまずき集計 -->
-        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200">
-          <h3 class="text-sm font-extrabold text-slate-700 mb-2.5">📊 単元別つまずきチェック（正答率が低い単元）</h3>
+        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-slate-700">📊 単元別つまずきチェック（正答率が低い単元）</h3>
+          </div>
           <div id="teacher-unit-stats" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
         </div>
 
@@ -1523,6 +1569,11 @@
     let nextReviewDrillPlan = null;        // 「じぶんのきろく」に1つだけ表示する次回復習ドリルプラン
     let activeClassCode = "";              // 学級専用コード（URLパラメータ ?class= または担任設定）
     let cloudRecords = [];                 // Firebase有効時のクラウド同期履歴
+    let gasRecords = [];
+    let gasEndpoint = '';
+    let gasTeacherKey = '';
+    let gasLastLoadedAt = 0;
+    let gasLoading = false;
     let isStudentOnlyView = false;         // 児童配付用アドレスから開かれた場合は担任ダッシュボードを非表示
 
     function createEmptyAnswerState() {
@@ -1844,6 +1895,113 @@
       renderTeacherView();
     }
 
+    function setGasEndpoint(value, save = true) {
+      gasEndpoint = String(value || '').trim();
+      const input = document.getElementById('teacher-gas-url');
+      if (input && input.value !== gasEndpoint) input.value = gasEndpoint;
+      if (save) { try { localStorage.setItem('keisan_batchiri_gas_endpoint_v1', gasEndpoint); } catch (e) {} }
+      gasLastLoadedAt = 0;
+      updateTeacherShareUrls();
+      const status = document.getElementById('gas-connection-status');
+      if (status) status.textContent = gasEndpoint ? '接続先を設定しました。児童用リンクをコピーし直してください。' : 'GAS未設定：結果は端末内だけに保存されます。';
+    }
+    function setGasTeacherKey(value, save = true) {
+      gasTeacherKey = String(value || '').trim();
+      const input = document.getElementById('teacher-gas-key');
+      if (input && input.value !== gasTeacherKey) input.value = gasTeacherKey;
+      if (save) { try { localStorage.setItem('keisan_batchiri_gas_teacher_key_v1', gasTeacherKey); } catch (e) {} }
+      updateTeacherShareUrls();
+    }
+    function loadSavedGasTeacherKey() {
+      try { setGasTeacherKey(localStorage.getItem('keisan_batchiri_gas_teacher_key_v1') || '', false); } catch (e) {}
+    }
+    function loadSavedGasEndpoint() {
+      try { setGasEndpoint(localStorage.getItem('keisan_batchiri_gas_endpoint_v1') || '', false); } catch (e) {}
+    }
+    function generateTeacherGasCode() {
+      if (!window.crypto || !crypto.getRandomValues) { showToast('安全なキーを作れません。httpsの公開アプリから操作してください'); return; }
+      const bytes = new Uint8Array(24);
+      crypto.getRandomValues(bytes);
+      const key = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+      setGasTeacherKey(key, true);
+      const lines = [
+        "const SHEET_NAME = '回答';",
+        "const TEACHER_READ_KEY = '" + key + "';",
+        'function doPost(e) {',
+        "  const data = JSON.parse(e.postData.contents || '{}');",
+        "  getSheet_().appendRow([new Date(),data.classCode||'',data.grade||'',data.cls||'',data.num||'',data.name||'',data.printTitle||'',data.score??'',data.correctCount??'',data.totalCount??'',(data.weakUnits||[]).join('、'),data.id||'',JSON.stringify(data)]);",
+        '  return json_({success:true});',
+        '}',
+        'function doGet(e) {',
+        '  const p = (e && e.parameter) || {};',
+        "  if (p.action !== 'list') return json_({success:true,message:'ready'});",
+        "  const callback = String(p.callback || '');",
+        '  const validCallback = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(callback);',
+        '  if (p.key !== TEACHER_READ_KEY) {',
+        "    const denied = JSON.stringify({error:'unauthorized'});",
+        "    if (validCallback) return ContentService.createTextOutput(callback+'('+denied+');').setMimeType(ContentService.MimeType.JAVASCRIPT);",
+        "    return json_({error:'unauthorized'});",
+        '  }',
+        "  const rows = getSheet_().getDataRange().getValues().slice(1).filter(r=>String(r[1]||'')===String(p.classCode||''));",
+        '  const records = rows.map(r=>{try{return JSON.parse(r[12]);}catch(err){return null;}}).filter(Boolean);',
+        '  records.sort((a,b)=>(b.createdAtMs||0)-(a.createdAtMs||0));',
+        '  const payload = JSON.stringify(records);',
+        "  if (validCallback) return ContentService.createTextOutput(callback+'('+payload+');').setMimeType(ContentService.MimeType.JAVASCRIPT);",
+        '  return json_(records);',
+        '}',
+        'function getSheet_() {',
+        '  const ss = SpreadsheetApp.getActiveSpreadsheet();',
+        "  let sh = ss.getSheetByName(SHEET_NAME);",
+        '  if (!sh) sh = ss.insertSheet(SHEET_NAME);',
+        "  if (sh.getLastRow()===0) sh.appendRow(['送信日時','学級コード','学年','組','出席番号','氏名','プリント名','得点','正解数','問題数','つまずき単元','記録ID','記録JSON']);",
+        '  return sh;',
+        '}',
+        'function json_(value) { return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON); }'
+      ];
+      const box = document.getElementById('teacher-gas-code');
+      if (box) { box.value = lines.join('\n'); box.classList.remove('hidden'); }
+      document.getElementById('teacher-gas-code-help')?.classList.remove('hidden');
+      showToast('専用キーを作成し、GASコードを表示しました');
+    }
+
+    function saveGasEndpoint() {
+      const value = document.getElementById('teacher-gas-url')?.value.trim() || '';
+      const key = document.getElementById('teacher-gas-key')?.value.trim() || '';
+      let valid = false;
+      try { const u = new URL(value); valid = u.origin === 'https://script.google.com' && u.pathname.startsWith('/macros/s/') && u.pathname.endsWith('/exec'); } catch (e) {}
+      if (value && !valid) { showToast('GASウェブアプリURLを確認してください'); return; }
+      if (value && !key) { showToast('担任用閲覧キーも入力してください'); return; }
+      setGasTeacherKey(key, true);
+      setGasEndpoint(value, true);
+      showToast(value ? '接続先を保存しました。児童用リンクをコピーし直してください。' : '接続先を解除しました');
+      renderTeacherView();
+    }
+    function refreshGasTeacherRecords(force = false) {
+      if (!gasEndpoint || gasLoading || (!force && Date.now() - gasLastLoadedAt < 20000)) return;
+      gasLoading = true;
+      const cb = 'gasCb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const script = document.createElement('script');
+      let timer;
+      const finish = (ok, rows) => {
+        clearTimeout(timer); delete window[cb]; script.remove(); gasLoading = false; gasLastLoadedAt = Date.now();
+        const status = document.getElementById('gas-connection-status');
+        if (ok && Array.isArray(rows)) { gasRecords = rows; if (status) status.textContent = 'GASから ' + gasRecords.length + ' 件を読み込みました。'; renderTeacherView(); }
+        else if (status) status.textContent = '読み込み失敗：URL、閲覧キー、GASの公開設定を確認してください。';
+      };
+      window[cb] = rows => finish(true, rows);
+      script.onerror = () => finish(false, []);
+      timer = setTimeout(() => finish(false, []), 12000);
+      const q = new URLSearchParams({ action: 'list', classCode: activeClassCode, key: gasTeacherKey, callback: cb });
+      script.src = gasEndpoint + '?' + q.toString();
+      document.head.appendChild(script);
+    }
+    function sendRecordToGas(record) {
+      if (!gasEndpoint) return;
+      fetch(gasEndpoint, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(record) })
+        .then(() => { const el = document.getElementById('gas-connection-status'); if (el) el.textContent = '結果の送信処理を行いました。担任画面で「結果を更新」してください。'; })
+        .catch(err => console.warn('GAS送信エラー', err));
+    }
+
     // 児童配付用URL＆担任用管理URLを組み立てて表示
     function updateTeacherShareUrls() {
       const studentUrlInput = document.getElementById('generated-student-url');
@@ -1866,12 +2024,15 @@
       if (presetGrade) sParams.set('g', presetGrade);
       if (presetClass) sParams.set('c', presetClass);
       if (presetPrint) sParams.set('print', presetPrint);
+      if (gasEndpoint) sParams.set('gas', gasEndpoint);
       sParams.set('role', 'student');
 
       const tParams = new URLSearchParams();
       if (activeClassCode) tParams.set('class', activeClassCode);
       if (presetGrade) tParams.set('g', presetGrade);
       if (presetClass) tParams.set('c', presetClass);
+      if (gasEndpoint) tParams.set('gas', gasEndpoint);
+      if (gasTeacherKey) tParams.set('tkey', gasTeacherKey);
       tParams.set('mode', 'teacher');
 
       studentUrlInput.value = `${baseUrl}?${sParams.toString()}`;
@@ -1944,6 +2105,11 @@
       const urlPrint = params.get('print');
       const urlMode = params.get('mode');
       const urlRole = params.get('role');
+      const urlGas = params.get('gas');
+      const urlTeacherKey = params.get('tkey');
+      if (urlGas) setGasEndpoint(urlGas, true);
+      if (urlTeacherKey) setGasTeacherKey(urlTeacherKey, true);
+      else loadSavedGasTeacherKey();
 
       // 児童に送るアドレスから開かれた場合は担任ダッシュボードを非表示にする
       const isStudentLink = (urlMode !== 'teacher') && (
@@ -3763,6 +3929,7 @@
         console.warn('localStorage save skipped', e);
       }
       saveRecordToCloud(newRecord);
+      sendRecordToGas(newRecord);
 
       // サマリー表示更新
       const summaryBox = document.getElementById('grading-summary-box');
@@ -4546,9 +4713,8 @@
       historyRecords.forEach(r => {
         if (r && r.id) map.set(r.id, r);
       });
-      cloudRecords.forEach(r => {
-        if (r && r.id) map.set(r.id, r);
-      });
+      cloudRecords.forEach(r => { if (r && r.id) map.set(r.id, r); });
+      gasRecords.forEach(r => { if (r && r.id) map.set(r.id, r); });
       const all = Array.from(map.values());
       all.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
       return all;
@@ -4568,6 +4734,8 @@
 
     function renderTeacherView() {
       updateTeacherShareUrls();
+      refreshGasTeacherRecords(false);
+      populateBatchiriUnitSelect();
 
       const filterBadge = document.getElementById('teacher-active-filter-badge');
       if (filterBadge) {
@@ -4674,6 +4842,1010 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       showToast('📥 CSVファイルを ダウンロードしました！');
+    }
+
+    // =========================================================================
+    // 11.5 担任用「ばっちり復習プリント」白黒PDF生成（A4縦・横2×縦3＝5問・右下空白）
+    // =========================================================================
+    function onBatchiriPrintModeChange() {
+      const mode = document.getElementById('batchiri-print-mode')?.value || 'weak15';
+      const unitWrap = document.getElementById('batchiri-unit-select-wrap');
+      const btnWrap = document.getElementById('batchiri-btn-wrap');
+      if (!unitWrap || !btnWrap) return;
+      if (mode === 'single_unit') {
+        unitWrap.classList.remove('hidden');
+        btnWrap.classList.remove('md:col-span-8');
+        btnWrap.classList.add('md:col-span-3');
+      } else {
+        unitWrap.classList.add('hidden');
+        btnWrap.classList.remove('md:col-span-3');
+        btnWrap.classList.add('md:col-span-8');
+      }
+    }
+
+    function populateBatchiriUnitSelect() {
+      const sel = document.getElementById('batchiri-target-unit');
+      if (!sel || sel.options.length > 0) return;
+      const unitSet = new Set();
+      Object.values(PROBLEMS_BY_PRINT).forEach(list => {
+        list.forEach(p => {
+          if (p.unit) unitSet.add(p.unit);
+        });
+      });
+      Array.from(unitSet).forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u;
+        opt.textContent = u;
+        sel.appendChild(opt);
+      });
+    }
+
+    function getMaxPrintIdForTeacherPreset() {
+      const g = document.getElementById('teacher-preset-grade')?.value || '';
+      if (!g) return 48;
+      return getMaxAllowedPrintIdForGrade(g);
+    }
+
+    function isGrade1PrintOnly(problems) {
+      const presetG = document.getElementById('teacher-preset-grade')?.value || '';
+      if (presetG === '1年') return true;
+      if (!presetG && problems.length > 0 && problems.every(p => (p.sourcePrintId || 1) <= 6)) {
+        return true;
+      }
+      return false;
+    }
+
+    // 5問の選定（C案：正答率の低い上位15単元からランダム5問 / 単元指定5問）
+    function pickFiveBatchiriPrintProblems() {
+      const mode = document.getElementById('batchiri-print-mode')?.value || 'weak15';
+      const maxPid = getMaxPrintIdForTeacherPreset();
+      const records = getFilteredTeacherRecords();
+
+      // 選択中の学年範囲内の全問題プール
+      const gradePool = [];
+      Object.entries(PROBLEMS_BY_PRINT).forEach(([pidStr, list]) => {
+        const pid = Number(pidStr);
+        if (pid > maxPid) return;
+        list.forEach(p => {
+          gradePool.push({ ...p, sourcePrintId: pid });
+        });
+      });
+
+      const chosen = [];
+      const usedExprs = new Set();
+
+      if (mode === 'single_unit') {
+        const targetUnit = document.getElementById('batchiri-target-unit')?.value || '';
+        const unitBases = gradePool.filter(p => p.unit === targetUnit);
+        const fallbackBases = unitBases.length > 0
+          ? unitBases
+          : Object.entries(PROBLEMS_BY_PRINT).flatMap(([pidStr, list]) =>
+              list.filter(p => p.unit === targetUnit).map(p => ({ ...p, sourcePrintId: Number(pidStr) }))
+            );
+        const bases = fallbackBases.length > 0 ? fallbackBases : gradePool;
+        let idx = 0;
+        while (chosen.length < 5 && bases.length > 0) {
+          const base = bases[idx % bases.length];
+          const sim = generateSimilarProblem(base, usedExprs);
+          usedExprs.add(sim.expr);
+          chosen.push(sim);
+          idx++;
+        }
+        return chosen;
+      }
+
+      // A: 正答率の低い順に15単元を抽出してランダムに5問出題
+      const unitStats = {};
+      records.forEach(rec => {
+        const total = Number(rec.totalCount) || 0;
+        const wrongList = Array.isArray(rec.wrongItems) ? rec.wrongItems : [];
+        const weakList = Array.isArray(rec.weakUnits) ? rec.weakUnits : [];
+
+        // 解答された単元の母数と誤答数を集計
+        const pid = Number(rec.printId);
+        if (pid && PROBLEMS_BY_PRINT[pid]) {
+          PROBLEMS_BY_PRINT[pid].forEach(p => {
+            if (!unitStats[p.unit]) unitStats[p.unit] = { attempts: 0, wrongs: 0 };
+            unitStats[p.unit].attempts += 1;
+          });
+        } else if (total > 0 && weakList.length > 0) {
+          weakList.forEach(u => {
+            if (!unitStats[u]) unitStats[u] = { attempts: 0, wrongs: 0 };
+            unitStats[u].attempts += 1;
+          });
+        }
+
+        if (wrongList.length > 0) {
+          wrongList.forEach(w => {
+            if (!unitStats[w.unit]) unitStats[w.unit] = { attempts: 1, wrongs: 0 };
+            unitStats[w.unit].wrongs += 1;
+          });
+        } else {
+          weakList.forEach(u => {
+            if (!unitStats[u]) unitStats[u] = { attempts: 1, wrongs: 0 };
+            unitStats[u].wrongs += 1;
+          });
+        }
+      });
+
+      const rankedUnits = Object.entries(unitStats)
+        .filter(([, st]) => st.wrongs > 0)
+        .map(([unitName, st]) => {
+          const acc = st.attempts > 0 ? (1 - st.wrongs / st.attempts) : 0;
+          return { unitName, acc, wrongs: st.wrongs };
+        })
+        .sort((a, b) => (a.acc - b.acc) || (b.wrongs - a.wrongs))
+        .slice(0, 15)
+        .map(item => item.unitName);
+
+      if (rankedUnits.length > 0) {
+        // 上位15単元からランダムに5単元（単元数が5未満なら重複許可）を選び、類題を生成
+        const shuffledUnits = [...rankedUnits].sort(() => Math.random() - 0.5);
+        for (let i = 0; i < 5; i++) {
+          const uName = shuffledUnits[i % shuffledUnits.length];
+          const candidates = gradePool.filter(p => p.unit === uName);
+          const allCandidates = candidates.length > 0
+            ? candidates
+            : Object.entries(PROBLEMS_BY_PRINT).flatMap(([pidStr, list]) =>
+                list.filter(p => p.unit === uName).map(p => ({ ...p, sourcePrintId: Number(pidStr) }))
+              );
+          const base = allCandidates[Math.floor(Math.random() * allCandidates.length)] || gradePool[0];
+          const sim = generateSimilarProblem(base, usedExprs);
+          usedExprs.add(sim.expr);
+          chosen.push(sim);
+        }
+        return chosen;
+      }
+
+      // つまずき履歴がまだない場合は学年範囲からバランスよく5問選出
+      const shuffledPool = [...gradePool].sort(() => Math.random() - 0.5);
+      for (const item of shuffledPool) {
+        if (chosen.length >= 5) break;
+        if (usedExprs.has(item.expr)) continue;
+        const sim = generateSimilarProblem(item, usedExprs);
+        usedExprs.add(sim.expr);
+        chosen.push(sim);
+      }
+      return chosen.slice(0, 5);
+    }
+
+    // プリント用の数式HTML（縦書き分数・帯分数対応・分母と分子の真ん中に横線を配置）
+    function formatPrintMathHtml(str) {
+      const raw = String(str ?? '')
+        .replace(/\+/g, '＋')
+        .replace(/-/g, '−')
+        .replace(/:/g, '：');
+      return raw.replace(/(?:(\d+)と)?(\d+)\/(\d+)/g, (_, whole, num, den) => {
+        const wHtml = whole ? `<span style="margin-right:4px;vertical-align:middle;">${whole}</span>` : '';
+        return `${wHtml}<span style="display:inline-flex;flex-direction:column;align-items:center;justify-content:center;vertical-align:middle;margin:0 4px;font-size:0.84em;line-height:1;">
+          <span style="display:flex;align-items:center;justify-content:center;min-height:18px;padding:0 6px;">${num}</span>
+          <span style="display:block;width:100%;height:2px;background:#111111;margin:9.5px 0 -5.5px;"></span>
+          <span style="display:flex;align-items:center;justify-content:center;min-height:18px;padding:0 6px;">${den}</span>
+        </span>`;
+      });
+    }
+
+    // 筆算・途中計算用テーブルセル生成（線を数字と数字の真ん中より2mm下げて配置・斜線を細い線に変更）
+    function renderMonoPrintTable(rows, cellW = 24, cellH = 26, fontSize = 18, ansColor = '#111111') {
+      const trs = rows.map(row => {
+        // 独立した横線行（2mm下に下げて配置）
+        if (row && row.isSeparatorRow) {
+          const lineTds = row.cells.map(c => {
+            const lineHtml = c.hasLine
+              ? `<div style="width:100%;height:1.8px;background:${ansColor};transform:translateY(7.5px);"></div>`
+              : '';
+            return `<td style="width:${cellW}px;height:6px;padding:0;vertical-align:middle;">${lineHtml}</td>`;
+          }).join('');
+          return `<tr>${lineTds}</tr>`;
+        }
+
+        const tds = row.map(c => {
+          const isAux = Boolean(c.aux);
+          const h = isAux ? 15 : cellH;
+          const fs = isAux ? 10 : fontSize;
+          const bTop = c.topLine ? 'position:relative;' : '';
+          const topLineHtml = c.topLine
+            ? `<div style="position:absolute;left:0;right:0;top:7.5px;height:2px;background:${ansColor};pointer-events:none;"></div>`
+            : '';
+          // わり算の筆算の「）」を2mm（約7.5px）下げて配置
+          const bArcHtml = c.arcRight
+            ? `<div style="position:absolute;top:7.5px;right:0;width:8px;height:${h}px;border-right:2px solid ${ansColor};border-top-right-radius:10px;border-bottom-right-radius:10px;pointer-events:none;box-sizing:border-box;"></div>`
+            : '';
+          const slashColor = ansColor;
+          const slashHtml = c.slash
+            ? `<div style="position:absolute;inset:0;transform:translateY(7.5px);background-image:linear-gradient(45deg, transparent 47.5%, ${slashColor} 48.5%, ${slashColor} 51.5%, transparent 52.5%);pointer-events:none;"></div>`
+            : '';
+          const color = ansColor;
+          const dotHtml = c.dot
+            ? `<span style="position:absolute;right:-3px;bottom:1px;font-weight:900;font-size:${fs}px;line-height:1;color:${ansColor};${c.dotOld ? `text-decoration:line-through;text-decoration-color:${ansColor};text-decoration-thickness:1px;` : ''}">.</span>`
+            : '';
+          const dotNewHtml = c.dotNew
+            ? `<span style="position:absolute;right:-3px;bottom:1px;font-weight:900;font-size:${fs}px;line-height:1;color:${ansColor};">.</span>`
+            : '';
+          return `<td style="position:relative;width:${cellW}px;height:${h}px;padding:0;text-align:center;vertical-align:middle;font-size:${fs}px;font-weight:800;line-height:1;color:${color};${bTop}">${topLineHtml}${bArcHtml}${slashHtml}${c.ch || ''}${dotHtml}${dotNewHtml}</td>`;
+        }).join('');
+        return `<tr>${tds}</tr>`;
+      }).join('');
+      return `<table style="border-collapse:collapse;table-layout:fixed;margin-top:8px;margin-left:28px;">${trs}</table>`;
+    }
+
+    // 答えプリント用：追記部分の筆算・途中計算・補助数字・細斜線・通分・約分HTML生成（赤表示）
+    function buildMonoWorkHtml(prob) {
+      const expr = String(prob.expr || '').trim();
+      const ans = String(prob.ans || '').trim();
+      const unit = String(prob.unit || '');
+      const note = String(prob.note || '');
+      const RED = '#dc2626';
+
+      const makeSepRow = (len, startCol = 0, endCol = len - 1) => ({
+        isSeparatorRow: true,
+        cells: Array.from({ length: len }, (_, i) => ({ hasLine: i >= startCol && i <= endCol }))
+      });
+
+      // 1. 筆算（たし算・ひき算・かけ算・わり算）
+      const mOp = expr.match(/^([\d.]+)\s*([+\-×÷])\s*([\d.]+)$/);
+      if (mOp && prob.hissan) {
+        const aStr = mOp[1];
+        const op = mOp[2];
+        const bStr = mOp[3];
+
+        // たし算・ひき算の筆算
+        if (op === '+' || op === '-') {
+          const aP = splitDecParts(aStr);
+          const bP = splitDecParts(bStr);
+          const scale = Math.max(aP.fracStr.length, bP.fracStr.length);
+          const aInt = Math.round(Number(aStr) * Math.pow(10, scale));
+          const bInt = Math.round(Number(bStr) * Math.pow(10, scale));
+          const resInt = op === '+' ? (aInt + bInt) : (aInt - bInt);
+
+          const rawRes = String(Math.abs(resInt)).padStart(scale + 1, '0');
+          const resIntStr = scale > 0 ? rawRes.slice(0, rawRes.length - scale) : rawRes;
+          const resFracStr = scale > 0 ? rawRes.slice(rawRes.length - scale) : '';
+
+          const maxInt = Math.max(aP.intStr.length, bP.intStr.length, resIntStr.length);
+          const totalCols = 1 + maxInt + scale;
+          const dotCol = scale > 0 ? maxInt : -1;
+          const trimFracLen = splitDecParts(ans).fracStr.length;
+
+          const makeCellsRow = (intS, fracS, opSym = '', isAnsRow = false) => {
+            const row = Array.from({ length: totalCols }, () => ({ isAdded: isAnsRow }));
+            if (opSym) row[0].ch = opSym;
+            for (let i = 0; i < intS.length; i++) {
+              row[1 + maxInt - intS.length + i].ch = intS[i];
+            }
+            for (let j = 0; j < fracS.length; j++) {
+              const colIdx = 1 + maxInt + j;
+              row[colIdx].ch = fracS[j];
+              if (isAnsRow && scale > 0 && (j + 1) > trimFracLen && fracS[j] === '0') {
+                row[colIdx].slash = true;
+              }
+            }
+            if (dotCol >= 0 && row[dotCol].ch !== '') {
+              row[dotCol].dot = true;
+              if (isAnsRow && trimFracLen === 0) row[dotCol].dotOld = true;
+            }
+            return row;
+          };
+
+          const rA = makeCellsRow(aP.intStr, aP.fracStr, '', false);
+          const rB = makeCellsRow(bP.intStr, bP.fracStr, op === '-' ? '−' : '+', false);
+          const rR = makeCellsRow(resIntStr, resFracStr, '', true);
+
+          const auxRow = Array.from({ length: totalCols }, () => ({ aux: true, isAdded: true }));
+          if (op === '+') {
+            const aPad = String(aInt).padStart(totalCols - 1, '0').split('').map(Number);
+            const bPad = String(bInt).padStart(totalCols - 1, '0').split('').map(Number);
+            let carry = 0;
+            for (let c = totalCols - 2; c >= 0; c--) {
+              const s = aPad[c] + bPad[c] + carry;
+              if (s >= 10) {
+                carry = 1;
+                if (c > 0) auxRow[c].ch = '1';
+              } else {
+                carry = 0;
+              }
+            }
+          } else {
+            const aPad = String(aInt).padStart(totalCols - 1, '0').split('').map(Number);
+            const bPad = String(bInt).padStart(totalCols - 1, '0').split('').map(Number);
+            const work = [...aPad];
+            for (let c = totalCols - 2; c >= 0; c--) {
+              if (work[c] < bPad[c]) {
+                let borrowFrom = c - 1;
+                while (borrowFrom >= 0 && work[borrowFrom] === 0) {
+                  rA[borrowFrom + 1].slash = true;
+                  rA[borrowFrom + 1].isAdded = true;
+                  auxRow[borrowFrom + 1].ch = '9';
+                  work[borrowFrom] = 9;
+                  borrowFrom--;
+                }
+                if (borrowFrom >= 0) {
+                  rA[borrowFrom + 1].slash = true;
+                  rA[borrowFrom + 1].isAdded = true;
+                  work[borrowFrom] -= 1;
+                  auxRow[borrowFrom + 1].ch = String(work[borrowFrom]);
+                }
+                auxRow[c + 1].ch = auxRow[c + 1].ch ? `${auxRow[c + 1].ch} 10` : '10';
+                work[c] += 10;
+              }
+            }
+          }
+
+          const rows = [];
+          if (auxRow.some(c => c.ch)) rows.push(auxRow);
+          rows.push(rA, rB, makeSepRow(totalCols, 0, totalCols - 1), rR);
+          return renderMonoPrintTable(rows, 23, 24, 18, RED);
+        }
+
+        // かけ算の筆算
+        if (op === '×') {
+          const aP = splitDecParts(aStr);
+          const bP = splitDecParts(bStr);
+          const decA = aP.fracStr.length;
+          const decB = bP.fracStr.length;
+          const totalDec = decA + decB;
+          const aDigits = aP.intStr + aP.fracStr;
+          const bDigits = bP.intStr + bP.fracStr;
+          const aInt = Number(aDigits);
+          const bInt = Number(bDigits);
+          const prodStr = String(aInt * bInt).padStart(totalDec + 1, '0');
+          const cols = Math.max(aDigits.length, bDigits.length, prodStr.length) + 1;
+
+          const makeMulCells = (digits, shift, opSym = '', decFromRight = -1, slashRight = 0, isAddedRow = false) => {
+            const row = Array.from({ length: cols }, () => ({ isAdded: isAddedRow }));
+            if (opSym) row[0].ch = opSym;
+            for (let i = 0; i < digits.length; i++) {
+              const c = cols - shift - digits.length + i;
+              if (c >= 0 && c < cols) {
+                row[c].ch = digits[i];
+                if (slashRight > 0 && c >= cols - slashRight && digits[i] === '0') {
+                  row[c].slash = true;
+                }
+              }
+            }
+            if (decFromRight > 0) {
+              const dCol = cols - 1 - decFromRight;
+              if (dCol >= 0 && dCol < cols) {
+                row[dCol].dot = true;
+                if (isAddedRow && splitDecParts(ans).fracStr.length === 0) {
+                  row[dCol].dotOld = true;
+                }
+              }
+            }
+            return row;
+          };
+
+          const rows = [];
+          rows.push(makeMulCells(aDigits, 0, '', decA, 0, false));
+          rows.push(makeMulCells(bDigits, 0, '×', decB, 0, false));
+          rows.push(makeSepRow(cols, 0, cols - 1));
+
+          const nonZeroB = bDigits.replace(/0/g, '').length;
+          if (bDigits.length > 1 && nonZeroB > 1) {
+            const revB = bDigits.split('').reverse();
+            const partials = [];
+            revB.forEach((dCh, sh) => {
+              const d = Number(dCh);
+              if (d > 0) partials.push({ str: String(aInt * d), sh });
+            });
+            partials.forEach((pt) => {
+              rows.push(makeMulCells(pt.str, pt.sh, '', -1, 0, true));
+            });
+            rows.push(makeSepRow(cols, 0, cols - 1));
+          }
+
+          const trimDec = splitDecParts(ans).fracStr.length;
+          rows.push(makeMulCells(prodStr, 0, '', totalDec, totalDec - trimDec, true));
+          return renderMonoPrintTable(rows, 22, 23, 17, RED);
+        }
+
+        // わり算の筆算
+        if (op === '÷') {
+          const aP = splitDecParts(aStr);
+          const bP = splitDecParts(bStr);
+          const shift = bP.fracStr.length;
+          const divisorInt = Number(bP.intStr + bP.fracStr);
+          const divDigits = String(divisorInt);
+          const aAllRaw = aP.intStr + aP.fracStr;
+          const origDecPos = aP.intStr.length;
+          const newDecPos = origDecPos + shift;
+          const isRem = ans.includes('あまり') || note.includes('あまり');
+          const isRound = note.includes('がい数') || note.includes('概数');
+          const maxExtra = isRem ? 0 : (isRound ? 3 : 4);
+
+          const workDigits = aAllRaw.split('');
+          while (workDigits.length < newDecPos) workDigits.push('0');
+
+          const steps = [];
+          let curVal = 0;
+          let started = false;
+          let colIdx = 0;
+          while (colIdx < workDigits.length) {
+            curVal = curVal * 10 + Number(workDigits[colIdx]);
+            if (!started && curVal < divisorInt && colIdx < newDecPos - 1) {
+              colIdx++;
+              continue;
+            }
+            started = true;
+            const qDigit = Math.floor(curVal / divisorInt);
+            const prod = qDigit * divisorInt;
+            const rem = curVal - prod;
+            let needMore = false;
+            if (colIdx + 1 < workDigits.length) {
+              needMore = true;
+            } else if (!isRem && rem !== 0) {
+              const decDone = Math.max(0, colIdx + 1 - newDecPos);
+              if (decDone < maxExtra) {
+                workDigits.push('0');
+                needMore = true;
+              }
+            }
+            const nextChar = needMore ? workDigits[colIdx + 1] : '';
+            if (qDigit > 0 || steps.length > 0 || !needMore) {
+              steps.push({ prodStr: String(prod), remStr: String(rem), endCol: colIdx, nextChar });
+            }
+            curVal = rem;
+            colIdx++;
+          }
+
+          const cols = divDigits.length + workDigits.length;
+          const wStart = divDigits.length;
+          const rows = [];
+
+          const rQuot = Array.from({ length: cols }, () => ({ isAdded: true }));
+          const ansClean = ans.split('あまり')[0].trim();
+          const ansP = splitDecParts(ansClean);
+          const onesCol = wStart + newDecPos - 1;
+          for (let i = 0; i < ansP.intStr.length; i++) {
+            const c = onesCol - ansP.intStr.length + 1 + i;
+            if (c >= 0 && c < cols) rQuot[c].ch = ansP.intStr[i];
+          }
+          if (ansP.fracStr.length > 0 && onesCol >= 0 && onesCol < cols) {
+            rQuot[onesCol].dot = true;
+          }
+          for (let j = 0; j < ansP.fracStr.length; j++) {
+            const c = onesCol + 1 + j;
+            if (c >= 0 && c < cols) rQuot[c].ch = ansP.fracStr[j];
+          }
+          rows.push(rQuot);
+
+          const rDiv = Array.from({ length: cols }, (_, idx) => ({
+            topLine: idx >= wStart,
+            arcRight: idx === divDigits.length - 1
+          }));
+          for (let i = 0; i < divDigits.length; i++) rDiv[i].ch = divDigits[i];
+          if (shift > 0 && bP.intStr.length > 0) {
+            const oldBCol = bP.intStr.length - 1;
+            if (oldBCol >= 0 && oldBCol < divDigits.length) {
+              rDiv[oldBCol].dot = true;
+              rDiv[oldBCol].dotOld = true;
+            }
+          }
+          for (let w = 0; w < workDigits.length; w++) {
+            rDiv[wStart + w].ch = workDigits[w];
+            if (w >= aAllRaw.length) {
+              rDiv[wStart + w].isAdded = true;
+            }
+          }
+          if (aP.fracStr.length > 0) {
+            const origCol = wStart + origDecPos - 1;
+            if (origCol >= wStart && origCol < cols) {
+              rDiv[origCol].dot = true;
+              if (shift > 0) rDiv[origCol].dotOld = true;
+            }
+          }
+          if (shift > 0 && ansP.fracStr.length > 0) {
+            const newCol = wStart + newDecPos - 1;
+            if (newCol >= wStart && newCol < cols) rDiv[newCol].dotNew = true;
+          }
+          rows.push(rDiv);
+
+          steps.forEach((st, sIdx) => {
+            const pStart = wStart + st.endCol - st.prodStr.length + 1;
+            const pEnd = wStart + st.endCol;
+            const rProd = Array.from({ length: cols }, () => ({ isAdded: true }));
+            for (let i = 0; i < st.prodStr.length; i++) {
+              if (pStart + i >= 0 && pStart + i < cols) rProd[pStart + i].ch = st.prodStr[i];
+            }
+            rows.push(rProd);
+            rows.push(makeSepRow(cols, Math.max(wStart, pStart), Math.min(cols - 1, pEnd)));
+
+            const remFull = st.remStr + (st.nextChar || '');
+            const remEnd = wStart + st.endCol + (st.nextChar ? 1 : 0);
+            const rRem = Array.from({ length: cols }, () => ({ isAdded: true }));
+            for (let i = 0; i < remFull.length; i++) {
+              const c = remEnd - remFull.length + 1 + i;
+              if (c >= 0 && c < cols) rRem[c].ch = remFull[i];
+            }
+            if (sIdx === steps.length - 1 && isRem && ans.includes('あまり')) {
+              const remStrAns = ans.split('あまり')[1].trim();
+              if (remStrAns.includes('.')) {
+                const origCol = wStart + origDecPos - 1;
+                if (origCol >= 0 && origCol < cols) {
+                  rRem[origCol].dot = true;
+                  if (!rRem[origCol].ch) rRem[origCol].ch = '0';
+                }
+              }
+            }
+            rows.push(rRem);
+          });
+
+          return renderMonoPrintTable(rows, 20, 21, 16, RED);
+        }
+      }
+
+      // 2. 異分母の分数・帯分数・約分の途中式（追記部分は赤表示）
+      if (expr.includes('/')) {
+        const mTwoFrac = expr.match(/^(?:(\d+)と)?(\d+)\/(\d+)\s*([+\-×÷])\s*(?:(\d+)と)?(\d+)\/(\d+)$/);
+        if (mTwoFrac) {
+          const w1 = Number(mTwoFrac[1] || 0), n1 = Number(mTwoFrac[2]), d1 = Number(mTwoFrac[3]);
+          const op = mTwoFrac[4];
+          const w2 = Number(mTwoFrac[5] || 0), n2 = Number(mTwoFrac[6]), d2 = Number(mTwoFrac[7]);
+          const impN1 = w1 * d1 + n1;
+          const impN2 = w2 * d2 + n2;
+
+          if ((op === '+' || op === '-') && d1 !== d2) {
+            const lcm = (d1 * d2) / gcd(d1, d2);
+            const m1 = lcm / d1;
+            const m2 = lcm / d2;
+            const tn1 = impN1 * m1;
+            const tn2 = impN2 * m2;
+            const rawResN = op === '+' ? (tn1 + tn2) : (tn1 - tn2);
+            const g = gcd(rawResN, lcm);
+            const opDisp = op === '+' ? '＋' : '−';
+
+            let stepHtml = `<div style="margin-top:8px;padding-left:28px;font-size:15px;font-weight:800;line-height:2.0;color:${RED};">`;
+            if (w1 > 0 || w2 > 0) {
+              stepHtml += `<div><span style="font-size:10px;border:1px solid ${RED};padding:1px 4px;margin-right:4px;">仮分数</span> ${formatPrintMathHtml(`${impN1}/${d1}`)} ${opDisp} ${formatPrintMathHtml(`${impN2}/${d2}`)}</div>`;
+            }
+            stepHtml += `<div>＝ <table style="display:inline-table;vertical-align:middle;border-collapse:collapse;line-height:1.05;font-size:0.85em;color:${RED};"><tr><td style="text-align:center;padding:0 3px 6px;">${impN1}<sup style="font-size:10px;">×${m1}</sup></td></tr><tr><td style="text-align:center;border-top:1.5px solid ${RED};padding:2px 3px 0;">${d1}<sub style="font-size:10px;">×${m1}</sub></td></tr></table> ${opDisp} <table style="display:inline-table;vertical-align:middle;border-collapse:collapse;line-height:1.05;font-size:0.85em;color:${RED};"><tr><td style="text-align:center;padding:0 3px 6px;">${impN2}<sup style="font-size:10px;">×${m2}</sup></td></tr><tr><td style="text-align:center;border-top:1.5px solid ${RED};padding:2px 3px 0;">${d2}<sub style="font-size:10px;">×${m2}</sub></td></tr></table> ＝ ${formatPrintMathHtml(`${tn1}/${lcm}`)} ${opDisp} ${formatPrintMathHtml(`${tn2}/${lcm}`)}</div>`;
+            if (g > 1) {
+              stepHtml += `<div>＝ <span style="text-decoration:line-through;">${rawResN}</span><sup style="font-size:11px;">${rawResN / g}</sup> / <span style="text-decoration:line-through;">${lcm}</span><sub style="font-size:11px;">${lcm / g}</sub> ＝ <span style="display:inline-block;border-bottom:2px solid ${RED};padding:0 6px 7.5px;margin-bottom:-7.5px;">${formatPrintMathHtml(ans)}</span></div>`;
+            } else {
+              stepHtml += `<div>＝ <span style="display:inline-block;border-bottom:2px solid ${RED};padding:0 6px 7.5px;margin-bottom:-7.5px;">${formatPrintMathHtml(ans)}</span></div>`;
+            }
+            stepHtml += `</div>`;
+            return stepHtml;
+          }
+
+          if (op === '×' || op === '÷') {
+            const mulN2 = op === '÷' ? d2 : impN2;
+            const mulD2 = op === '÷' ? impN2 : d2;
+            const g1 = gcd(impN1, mulD2);
+            const g2 = gcd(mulN2, d1);
+            const rN1 = impN1 / g1, rD2 = mulD2 / g1;
+            const rN2 = mulN2 / g2, rD1 = d1 / g2;
+
+            let stepHtml = `<div style="margin-top:8px;padding-left:28px;font-size:15px;font-weight:800;line-height:2.0;color:${RED};">`;
+            if (w1 > 0 || w2 > 0 || op === '÷') {
+              stepHtml += `<div>＝ ${formatPrintMathHtml(`${impN1}/${d1}`)} × ${formatPrintMathHtml(`${mulN2}/${mulD2}`)}</div>`;
+            }
+            const topStr = `${g1 > 1 ? `<sup style="font-size:11px;">${rN1}</sup><span style="text-decoration:line-through;">${impN1}</span>` : impN1} × ${g2 > 1 ? `<span style="text-decoration:line-through;">${mulN2}</span><sup style="font-size:11px;">${rN2}</sup>` : mulN2}`;
+            const botStr = `${g2 > 1 ? `<sub style="font-size:11px;">${rD1}</sub><span style="text-decoration:line-through;">${d1}</span>` : d1} × ${g1 > 1 ? `<span style="text-decoration:line-through;">${mulD2}</span><sub style="font-size:11px;">${rD2}</sub>` : mulD2}`;
+            stepHtml += `<div>＝ <table style="display:inline-table;vertical-align:middle;border-collapse:collapse;line-height:1.1;font-size:0.88em;color:${RED};"><tr><td style="text-align:center;padding:0 4px 6px;">${topStr}</td></tr><tr><td style="text-align:center;border-top:1.5px solid ${RED};padding:2px 4px 0;">${botStr}</td></tr></table> ＝ <span style="display:inline-block;border-bottom:2px solid ${RED};padding:0 6px 7.5px;margin-bottom:-7.5px;">${formatPrintMathHtml(ans)}</span></div>`;
+            stepHtml += `</div>`;
+            return stepHtml;
+          }
+        }
+      }
+
+      // 3. 概数の計算（追記部分は赤表示）
+      if (unit.includes('概数')) {
+        const mGai = expr.match(/^(\d+)\s*([+\-×÷])\s*(\d+)$/);
+        if (mGai) {
+          const ga = Number(mGai[1]), gop = mGai[2], gb = Number(mGai[3]);
+          const opSym = gop === '+' ? '＋' : (gop === '-' ? '−' : (gop === '×' ? '×' : '÷'));
+          const roundByNote = (n) => {
+            if (note.includes('一万の位')) return Math.round(n / 10000) * 10000;
+            if (note.includes('千の位')) return Math.round(n / 1000) * 1000;
+            const d = String(n).length;
+            const u = Math.pow(10, Math.max(0, d - 1));
+            return Math.round(n / u) * u;
+          };
+          const ra = roundByNote(ga);
+          const rb = roundByNote(gb);
+          return `
+            <div style="margin-top:6px;padding-left:30px;font-size:15px;font-weight:800;line-height:1.75;color:${RED};">
+              <div style="padding-left:14px;font-size:13px;">↓　　　　↓</div>
+              <div>${ra} ${opSym} ${rb} ＝ ${ans}</div>
+              <div style="margin-top:4px;">答え　<span style="display:inline-block;border-bottom:2px solid ${RED};padding:0 16px 7.5px;margin-bottom:-7.5px;">${ans}</span></div>
+            </div>
+          `;
+        }
+      }
+
+      // 4. 等しい比（追記部分は赤表示）
+      if (unit.includes('等しい比') || expr.includes(':')) {
+        const mR = expr.match(/^([\d./]+)\s*:\s*([\d./]+)$/);
+        if (mR) {
+          let midLine = '';
+          if (expr.includes('.')) {
+            const la = Math.round(Number(mR[1]) * 10);
+            const lb = Math.round(Number(mR[2]) * 10);
+            midLine = `(${mR[1]}×10)：(${mR[2]}×10) ＝ ${la}：${lb}`;
+          } else if (expr.includes('/')) {
+            midLine = `分母の最小公倍数をかけて整数に直す`;
+          } else {
+            const ra = Number(mR[1]), rb = Number(mR[2]);
+            const g = gcd(ra, rb);
+            if (g > 1) midLine = `(${ra}÷${g})：(${rb}÷${g})`;
+          }
+          return `
+            <div style="margin-top:8px;padding-left:28px;font-size:14px;font-weight:800;line-height:1.8;color:${RED};">
+              ${midLine ? `<div>${midLine}</div>` : ''}
+              <div>答え　<span style="display:inline-block;border-bottom:2px solid ${RED};padding:0 16px 7.5px;margin-bottom:-7.5px;">${ans.replace(':', '：')}</span></div>
+            </div>
+          `;
+        }
+      }
+
+      // 5. ( )を使った式（追記部分は赤表示）
+      if (expr.includes('(')) {
+        const mP = expr.match(/^(.*?)\(([^)]+)\)(.*)$/);
+        if (mP) {
+          const inside = mP[2].trim();
+          const insideParts = inside.match(/^(\d+)\s*([+\-×÷])\s*(\d+)$/);
+          if (insideParts) {
+            const a = Number(insideParts[1]), op = insideParts[2], b = Number(insideParts[3]);
+            const mid = op === '+' ? a + b : (op === '-' ? a - b : (op === '×' ? a * b : Math.round(a / b)));
+            const stepExpr = formatPrintMathHtml(`${mP[1]}${mid}${mP[3]}`.trim());
+            return `
+              <div style="margin-top:8px;padding-left:28px;font-size:15px;font-weight:800;line-height:1.8;color:${RED};">
+                <div>＝ ${stepExpr}</div>
+                <div>＝ <span style="display:inline-block;border-bottom:2px solid ${RED};padding:0 16px 7.5px;margin-bottom:-7.5px;">${formatPrintMathHtml(ans)}</span></div>
+              </div>
+            `;
+          }
+        }
+      }
+
+      // 6. 3つの数の計算（追記部分は赤表示）
+      const mThree = expr.match(/^(\d+)\s*([+\-])\s*(\d+)\s*([+\-])\s*(\d+)$/);
+      if (mThree) {
+        const n1 = Number(mThree[1]), op1 = mThree[2], n2 = Number(mThree[3]), op2 = mThree[4], n3 = Number(mThree[5]);
+        const mid = op1 === '+' ? n1 + n2 : n1 - n2;
+        const op2Disp = op2 === '+' ? '＋' : '−';
+        return `
+          <div style="margin-top:8px;padding-left:28px;font-size:15px;font-weight:800;line-height:1.8;color:${RED};">
+            <div>＝ ${mid} ${op2Disp} ${n3}</div>
+            <div>＝ <span style="display:inline-block;border-bottom:2px solid ${RED};padding:0 16px 7.5px;margin-bottom:-7.5px;">${ans}</span></div>
+          </div>
+        `;
+      }
+
+      return '';
+    }
+
+    // 1ページ分（問題ページ または こたえページ）のA4白黒HTMLを生成
+    function buildBatchiriPrintPageHtml(problems, isAnswerPage) {
+      const isG1 = isGrade1PrintOnly(problems);
+      const hasHissan = problems.some(p => p.hissan);
+      const hissanChar = isG1 ? 'ひ' : '筆';
+      const hissanLegend = isG1 ? '：ひっ算で ときましょう。' : '：筆算で ときましょう。';
+      const RED = '#dc2626';
+
+      const kumiLabel = isG1 ? 'くみ' : '組';
+      const banLabel = isG1 ? 'ばん' : '番';
+      const namaeLabel = isG1 ? 'なまえ' : '名前';
+      const ansHeaderText = isG1 ? '【 こ た え 】' : '【 答 え 】';
+
+      // 「筆（ひ）」を囲む枠と文字をSVGで描画し、どの環境・ブラウザでも枠のちょうど上下左右の真ん中に表示する
+      const makeHissanSquareHtml = (boxSize, fontSize, radius = 3) => `
+        <span style="display:inline-flex;align-items:center;justify-content:center;width:${boxSize}px;height:${boxSize}px;vertical-align:middle;box-sizing:border-box;">
+          <svg width="${boxSize}" height="${boxSize}" viewBox="0 0 ${boxSize} ${boxSize}" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+            <rect x="0.9" y="0.9" width="${boxSize - 1.8}" height="${boxSize - 1.8}" rx="${radius}" ry="${radius}" fill="#ffffff" stroke="#111111" stroke-width="1.8" />
+            <text x="${boxSize / 2}" y="${boxSize / 2}" text-anchor="middle" dominant-baseline="central" font-family="'M PLUS Rounded 1c','Hiragino Maru Gothic ProN','Yu Gothic',sans-serif" font-size="${fontSize}" font-weight="900" fill="#111111">${hissanChar}</text>
+          </svg>
+        </span>
+      `;
+
+      // 丸みのあるフォントを使ったタイトルロゴ
+      const roundedFontFamily = "'M PLUS Rounded 1c','Hiragino Maru Gothic ProN','Yu Gothic',sans-serif";
+      const titleMainHtml = isG1
+        ? `<div style="width:458px;height:145px;display:flex;align-items:center;justify-content:flex-start;font-family:${roundedFontFamily};">
+            <svg width="458" height="145" viewBox="0 0 458 145" xmlns="http://www.w3.org/2000/svg" style="display:block;overflow:visible;">
+              <!-- 「けいさん」 -->
+              <text x="14" y="102" font-family="${roundedFontFamily}" font-size="34" font-weight="800" fill="#111111" letter-spacing="0.5">けいさん</text>
+              <!-- 「ばっちり」角丸太枠 -->
+              <rect x="152" y="48" width="152" height="72" rx="18" fill="#ffffff" stroke="#111111" stroke-width="5"/>
+              <text x="228" y="96" text-anchor="middle" font-family="${roundedFontFamily}" font-size="33" font-weight="800" fill="#111111" letter-spacing="1.5">ばっちり</text>
+              <!-- 「プリント」 -->
+              <text x="312" y="106" font-family="${roundedFontFamily}" font-size="30" font-weight="800" fill="#111111" letter-spacing="0.5">プリント</text>
+              <!-- 右上のキラキラ・星・にっこり鉛筆イラスト -->
+              <g transform="translate(342, 6)">
+                <!-- 左のキラキラ4芒星 -->
+                <path d="M18 14 Q20 22 28 24 Q20 26 18 34 Q16 26 8 24 Q16 22 18 14 Z" fill="none" stroke="#111111" stroke-width="2" stroke-linejoin="round"/>
+                <!-- 小さい星 -->
+                <polygon points="34,10 35.8,14 40,14.5 36.8,17.2 37.8,21.5 34,19.2 30.2,21.5 31.2,17.2 28,14.5 32.2,14" fill="none" stroke="#111111" stroke-width="1.6" stroke-linejoin="round"/>
+                <!-- 右側の星2つ -->
+                <polygon points="78,24 79.8,28 84,28.5 80.8,31.2 81.8,35.5 78,33.2 74.2,35.5 75.2,31.2 72,28.5 76.2,28" fill="#111111"/>
+                <polygon points="84,42 85.4,45 88.8,45.4 86.2,47.6 87,51 84,49.2 81,51 81.8,47.6 79.2,45.4 82.6,45" fill="#111111"/>
+                <!-- 斜めの鉛筆キャラクター -->
+                <g transform="translate(56, 12) rotate(26)">
+                  <!-- 消しゴム -->
+                  <path d="M3 8 C3 3.5, 19 3.5, 19 8 L19 13 L3 13 Z" fill="#ffffff" stroke="#111111" stroke-width="2.4"/>
+                  <!-- 金具 -->
+                  <rect x="3" y="13" width="16" height="5" fill="#ffffff" stroke="#111111" stroke-width="2.2"/>
+                  <line x1="3" y1="15.5" x2="19" y2="15.5" stroke="#111111" stroke-width="1.4"/>
+                  <!-- 胴体 -->
+                  <rect x="3" y="18" width="16" height="31" fill="#ffffff" stroke="#111111" stroke-width="2.4"/>
+                  <line x1="7.5" y1="18" x2="7.5" y2="49" stroke="#111111" stroke-width="1.5"/>
+                  <line x1="14.5" y1="18" x2="14.5" y2="49" stroke="#111111" stroke-width="1.5"/>
+                  <!-- にっこり顔 -->
+                  <circle cx="8" cy="27" r="1.4" fill="#111111"/>
+                  <circle cx="14" cy="27" r="1.4" fill="#111111"/>
+                  <path d="M8.5 31 Q11 34 13.5 31" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round"/>
+                  <!-- 削り木部と芯 -->
+                  <polygon points="3,49 19,49 11,64" fill="#ffffff" stroke="#111111" stroke-width="2.4" stroke-linejoin="round"/>
+                  <polygon points="8.3,59 13.7,59 11,64" fill="#111111"/>
+                </g>
+              </g>
+            </svg>
+          </div>`
+        : `<div style="width:458px;height:145px;display:flex;align-items:center;justify-content:flex-start;font-family:${roundedFontFamily};">
+            <svg width="458" height="145" viewBox="0 0 458 145" xmlns="http://www.w3.org/2000/svg" style="display:block;overflow:visible;">
+              <!-- 「計算」 -->
+              <text x="16" y="106" font-family="${roundedFontFamily}" font-size="52" font-weight="800" fill="#111111" letter-spacing="1">計算</text>
+              <!-- 「ばっちり」角丸太枠 -->
+              <rect x="132" y="46" width="162" height="74" rx="18" fill="#ffffff" stroke="#111111" stroke-width="5"/>
+              <text x="213" y="96" text-anchor="middle" font-family="${roundedFontFamily}" font-size="35" font-weight="800" fill="#111111" letter-spacing="1.5">ばっちり</text>
+              <!-- 「プリント」 -->
+              <text x="302" y="106" font-family="${roundedFontFamily}" font-size="32" font-weight="800" fill="#111111" letter-spacing="0.5">プリント</text>
+              <!-- 右上のキラキラ・星・にっこり鉛筆イラスト -->
+              <g transform="translate(336, 6)">
+                <!-- 左のキラキラ4芒星 -->
+                <path d="M18 14 Q20 22 28 24 Q20 26 18 34 Q16 26 8 24 Q16 22 18 14 Z" fill="none" stroke="#111111" stroke-width="2" stroke-linejoin="round"/>
+                <!-- 小さい星 -->
+                <polygon points="34,10 35.8,14 40,14.5 36.8,17.2 37.8,21.5 34,19.2 30.2,21.5 31.2,17.2 28,14.5 32.2,14" fill="none" stroke="#111111" stroke-width="1.6" stroke-linejoin="round"/>
+                <!-- 右側の星2つ -->
+                <polygon points="78,24 79.8,28 84,28.5 80.8,31.2 81.8,35.5 78,33.2 74.2,35.5 75.2,31.2 72,28.5 76.2,28" fill="#111111"/>
+                <polygon points="84,42 85.4,45 88.8,45.4 86.2,47.6 87,51 84,49.2 81,51 81.8,47.6 79.2,45.4 82.6,45" fill="#111111"/>
+                <!-- 斜めの鉛筆キャラクター -->
+                <g transform="translate(56, 12) rotate(26)">
+                  <!-- 消しゴム -->
+                  <path d="M3 8 C3 3.5, 19 3.5, 19 8 L19 13 L3 13 Z" fill="#ffffff" stroke="#111111" stroke-width="2.4"/>
+                  <!-- 金具 -->
+                  <rect x="3" y="13" width="16" height="5" fill="#ffffff" stroke="#111111" stroke-width="2.2"/>
+                  <line x1="3" y1="15.5" x2="19" y2="15.5" stroke="#111111" stroke-width="1.4"/>
+                  <!-- 胴体 -->
+                  <rect x="3" y="18" width="16" height="31" fill="#ffffff" stroke="#111111" stroke-width="2.4"/>
+                  <line x1="7.5" y1="18" x2="7.5" y2="49" stroke="#111111" stroke-width="1.5"/>
+                  <line x1="14.5" y1="18" x2="14.5" y2="49" stroke="#111111" stroke-width="1.5"/>
+                  <!-- にっこり顔 -->
+                  <circle cx="8" cy="27" r="1.4" fill="#111111"/>
+                  <circle cx="14" cy="27" r="1.4" fill="#111111"/>
+                  <path d="M8.5 31 Q11 34 13.5 31" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round"/>
+                  <!-- 削り木部と芯 -->
+                  <polygon points="3,49 19,49 11,64" fill="#ffffff" stroke="#111111" stroke-width="2.4" stroke-linejoin="round"/>
+                  <polygon points="8.3,59 13.7,59 11,64" fill="#111111"/>
+                </g>
+              </g>
+            </svg>
+          </div>`;
+
+      const circleNums = ['①', '②', '③', '④', '⑤'];
+
+      // 横2列 × 縦3段（計5問・右下空白）：同じ段の左右（①と②、③と④）で問題の式のY座標を完全に揃える
+      const gridRowsHtml = [0, 1, 2].map(rowIdx => {
+        const leftIdx = rowIdx * 2;
+        const rightIdx = rowIdx * 2 + 1;
+        const leftProb = problems[leftIdx];
+        const rightProb = problems[rightIdx];
+
+        // 左右どちらかに注釈がある場合は、両方とも同じ高さのヘッダー領域を確保して①と②のY座標を揃える
+        const rowHasNote = Boolean((leftProb && leftProb.note) || (rightProb && rightProb.note));
+        const headerBlockH = rowHasNote ? 42 : 24;
+
+        const renderSlotCell = (slotIdx) => {
+          if (slotIdx >= 5 || !problems[slotIdx]) {
+            return `<td style="width:50%;height:262px;vertical-align:top;padding:6px 10px;box-sizing:border-box;"></td>`;
+          }
+          const prob = problems[slotIdx];
+          const hBox = prob.hissan
+            ? `<td style="vertical-align:middle;padding-left:6px;">${makeHissanSquareHtml(24, 13.5, 3)}</td>`
+            : '';
+
+          const noteLine = prob.note
+            ? `<div style="font-size:12px;font-weight:700;color:#222;margin-top:2px;line-height:1.25;">${prob.note.replace(/^（|）$/g, '')}</div>`
+            : '';
+
+          // 答えプリントの追記された答え部分は赤で表示
+          const ansInlineHtml = isAnswerPage
+            ? `<td style="vertical-align:middle;padding-left:6px;"><div style="display:inline-flex;align-items:center;justify-content:center;min-width:80px;border-bottom:2px solid #111;padding:0 10px 10.5px;margin-bottom:-7.5px;font-size:21px;font-weight:900;color:${RED};line-height:1.1;">${formatPrintMathHtml(prob.ans)}</div></td>`
+            : `<td style="vertical-align:bottom;padding-left:6px;"><div style="width:86px;height:31.5px;margin-bottom:-7.5px;border-bottom:1.8px solid #333;"></div></td>`;
+
+          const workHtml = isAnswerPage ? buildMonoWorkHtml(prob) : '';
+
+          return `
+            <td style="width:50%;height:262px;vertical-align:top;padding:4px 14px 8px 6px;box-sizing:border-box;">
+              <div style="height:${headerBlockH}px;overflow:hidden;margin-bottom:4px;">
+                <div style="font-size:12px;font-weight:800;color:#333;line-height:1.3;">${prob.unit}</div>
+                ${noteLine}
+              </div>
+              <table style="border-collapse:collapse;">
+                <tr>
+                  <td style="vertical-align:middle;font-size:23px;font-weight:900;color:#111;line-height:1;">${circleNums[slotIdx]}</td>
+                  ${hBox}
+                  <td style="vertical-align:middle;padding-left:8px;font-size:21px;font-weight:800;color:#111;white-space:nowrap;line-height:1.2;">${formatPrintMathHtml(prob.expr)}</td>
+                  <td style="vertical-align:middle;padding:0 4px;font-size:21px;font-weight:800;color:#111;line-height:1.2;">＝</td>
+                  ${ansInlineHtml}
+                </tr>
+              </table>
+              ${workHtml}
+            </td>
+          `;
+        };
+
+        return `<tr>${renderSlotCell(leftIdx)}${renderSlotCell(rightIdx)}</tr>`;
+      }).join('');
+
+      return `
+        <div style="width:794px;height:1122px;padding:24px 40px 22px;box-sizing:border-box;background:#ffffff;color:#111111;font-family:'M PLUS Rounded 1c','Hiragino Maru Gothic ProN','Yu Gothic',sans-serif;display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <!-- 1行目：左上基準3倍拡大タイトルロゴ ＋ 答え見出し -->
+            <table style="width:100%;border-collapse:collapse;margin-bottom:8px;">
+              <tr>
+                <td style="vertical-align:top;text-align:left;">
+                  ${titleMainHtml}
+                </td>
+                <td style="vertical-align:middle;text-align:right;font-size:20px;font-weight:900;letter-spacing:2px;white-space:nowrap;color:${isAnswerPage ? RED : '#111111'};">
+                  ${isAnswerPage ? ansHeaderText : ''}
+                </td>
+              </tr>
+            </table>
+
+            <!-- 2行目：左側に筆算凡例、右側に記名欄（答えページの「答え」は削除） -->
+            <table style="width:100%;border-collapse:collapse;margin-bottom:18px;">
+              <tr>
+                <td style="vertical-align:bottom;text-align:left;padding-bottom:2px;font-size:13.5px;font-weight:800;color:#111;white-space:nowrap;">
+                  ${hasHissan ? `<div style="display:inline-flex;align-items:center;gap:6px;">${makeHissanSquareHtml(22, 12.5, 3)}<span>${hissanLegend}</span></div>` : ''}
+                </td>
+                <td style="vertical-align:bottom;text-align:right;white-space:nowrap;">
+                  <table style="display:inline-table;border-collapse:collapse;font-size:15.5px;font-weight:800;color:#111;">
+                    <tr>
+                      <td style="width:48px;height:33.5px;border-bottom:1.8px solid #111;vertical-align:bottom;padding-bottom:9.5px;"></td>
+                      <td style="vertical-align:bottom;padding:0 12px 9.5px 4px;">${kumiLabel}</td>
+                      <td style="width:48px;height:33.5px;border-bottom:1.8px solid #111;vertical-align:bottom;padding-bottom:9.5px;"></td>
+                      <td style="vertical-align:bottom;padding:0 16px 9.5px 4px;">${banLabel}</td>
+                      <td style="vertical-align:bottom;padding:0 8px 9.5px 0;">${namaeLabel}</td>
+                      <td style="width:215px;height:33.5px;border-bottom:1.8px solid #111;vertical-align:bottom;text-align:center;padding-bottom:9.5px;font-size:17px;font-weight:900;"></td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+
+            <!-- 問題エリア：横2問 × 縦3問（計5問・右下空白） -->
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;">
+              ${gridRowsHtml}
+            </table>
+          </div>
+
+          <!-- フッター -->
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;color:#444;border-top:1px solid #ccc;padding-top:13.5px;">
+            <span>計算ばっちりプリント（ふくしゅう用・5もん）</span>
+            <span>${isAnswerPage ? '2 / 2 ページ（こたえ）' : '1 / 2 ページ（もんだい）'}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // ナノバナナ（gemini-3.1-flash-image）で白黒印刷用の高ビジュアルなタイトルロゴ画像を生成・キャッシュ
+    let cachedBatchiriLogoStd = null;
+    let cachedBatchiriLogoG1 = null;
+
+    async function ensureBatchiriLogoImage(isG1) {
+      if (isG1 && cachedBatchiriLogoG1) return cachedBatchiriLogoG1;
+      if (!isG1 && cachedBatchiriLogoStd) return cachedBatchiriLogoStd;
+
+      const titleText = isG1 ? 'けいさん ばっちり プリント' : '計算 ばっちり プリント';
+      const prompt = `Create a clean, crisp black-and-white Japanese elementary school worksheet header title logo on a pure solid white background (#FFFFFF).
+The Japanese text MUST be spelled accurately and clearly: "${titleText}".
+Design style:
+- Bold, friendly rounded Japanese Gothic typography in pure black (#000000).
+- Put a neat rounded rectangular badge frame around the middle word "ばっちり" with balanced padding so the text sits perfectly centered inside the box without touching the borders.
+- Add a cute, simple black-and-white line-art illustration of a smiling pencil and small sparkles/stars next to the title.
+- Strictly monochrome (pure black ink on pure white background, no gray gradients, suitable for B&W school laser printing).
+- Wide horizontal banner composition with generous white margin around the edges.`;
+
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`;
+      const payload = {
+        contents: [{
+          role: 'user',
+          parts: [{ text: prompt }]
+        }],
+        generationConfig: {
+          responseModalities: ['IMAGE'],
+          imageConfig: { aspectRatio: "16:9" }
+        }
+      };
+
+      const maxRetries = 3;
+      for (let attempt = 0; attempt < maxRetries; attempt++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          const result = await response.json();
+          const part = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+          if (part && part.inlineData && part.inlineData.data) {
+            const dataUrl = `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`;
+            if (isG1) cachedBatchiriLogoG1 = dataUrl;
+            else cachedBatchiriLogoStd = dataUrl;
+            return dataUrl;
+          }
+          break;
+        } catch (err) {
+          if (attempt < maxRetries - 1) {
+            await new Promise(r => setTimeout(r, 1000 * Math.pow(2, attempt)));
+          }
+        }
+      }
+      return null;
+    }
+
+    // A4白黒PDF（1ページ目：問題、2ページ目：こたえ）をレンダリングしてダウンロード
+    async function downloadBatchiriReviewPdf() {
+      if (typeof html2canvas === 'undefined' || !window.jspdf || !window.jspdf.jsPDF) {
+        showToast('PDFさくせい機能を よみこみ中です。すこし待ってから もういちど 押してね！');
+        return;
+      }
+
+      const problems = pickFiveBatchiriPrintProblems();
+      if (!problems || problems.length === 0) {
+        showToast('プリントの問題を 作成できませんでした');
+        return;
+      }
+
+      showToast('📄 ばっちり復習プリントの 白黒PDFを作成中です...');
+
+      // Google Fontsの読み込み完了を待ってから描画することで文字・枠のズレを完全に防止
+      if (document.fonts && document.fonts.ready) {
+        try { await document.fonts.ready; } catch (e) {}
+      }
+
+      const stage = document.createElement('div');
+      stage.style.position = 'fixed';
+      stage.style.left = '-10000px';
+      stage.style.top = '0';
+      stage.style.zIndex = '-1';
+      stage.style.background = '#ffffff';
+      stage.innerHTML = `
+        <div id="pdf-page-question">${buildBatchiriPrintPageHtml(problems, false)}</div>
+        <div id="pdf-page-answer">${buildBatchiriPrintPageHtml(problems, true)}</div>
+      `;
+      document.body.appendChild(stage);
+
+      try {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+        const qEl = stage.querySelector('#pdf-page-question');
+        const aEl = stage.querySelector('#pdf-page-answer');
+
+        const canvasQ = await html2canvas(qEl, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+        pdf.addImage(canvasQ.toDataURL('image/png'), 'PNG', 0, 0, 210, 297);
+
+        pdf.addPage('a4', 'portrait');
+        const canvasA = await html2canvas(aEl, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+        pdf.addImage(canvasA.toDataURL('image/png'), 'PNG', 0, 0, 210, 297);
+
+        const now = new Date();
+        const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+        pdf.save(`batchiri_fukushu_${stamp}.pdf`);
+        showToast('📥 ばっちり復習プリント（A4白黒・問題＆こたえ）をダウンロードしました！');
+      } catch (err) {
+        console.error('Batchiri PDF generation error:', err);
+        showToast('PDFの さくせいに しっぱいしました');
+      } finally {
+        document.body.removeChild(stage);
+      }
     }
 
     // =========================================================================
@@ -4856,6 +6028,8 @@
       populatePrintSelect();
       loadStudentMeta();
       loadSavedClassCode();
+      loadSavedGasEndpoint();
+      loadSavedGasTeacherKey();
       initKanaKeypad();
       initMemoCanvas();
       applyUrlParametersOnLoad();
