@@ -5,10 +5,6 @@
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>計算ばっちりプリントアプリ</title>
-  <meta property="og:title" content="計算ばっちりプリントアプリ">
-    <meta property="og:description" content="【算数】苦手を見つけて効果的に復習できる計算ばっちりプリントのアプリ版です。">
-    <meta property="og:type" content="website">
-
   <!-- ＋－×÷を使ったかわいいファビコン（タブアイコン） -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='16' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='3'/%3E%3Crect x='7' y='7' width='23' height='23' rx='7' fill='%23ff6b6b'/%3E%3Cpath d='M18.5 12.5v12M12.5 18.5h12' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Crect x='34' y='7' width='23' height='23' rx='7' fill='%234ecdc4'/%3E%3Cpath d='M39.5 18.5h12' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Crect x='7' y='34' width='23' height='23' rx='7' fill='%23ffd166'/%3E%3Cpath d='M14 41l9 9M23 41l-9 9' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Crect x='34' y='34' width='23' height='23' rx='7' fill='%235c7cfa'/%3E%3Cpath d='M39.5 45.5h12' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Ccircle cx='45.5' cy='40.2' r='2.1' fill='%23fff'/%3E%3Ccircle cx='45.5' cy='50.8' r='2.1' fill='%23fff'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -286,6 +282,12 @@
           </div>
         </div>
 
+        <div id="student-registration-card" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+          <div class="text-sm font-extrabold text-amber-950">はじめてつかうとき</div>
+          <p id="student-registration-message" class="text-xs text-amber-900">しゅっせきばんごうを えらんで、「とうろく」を おしてください。つぎからは じどうで きろくを よみこみます。</p>
+          <button id="student-registration-button" type="button" onclick="registerStudentNumber()" class="rounded-lg bg-amber-700 px-4 py-2 text-xs font-extrabold text-white">この番号を登録する</button>
+        </div>
+
         <!-- 一番上の名前入力欄のすぐ下に表示する かなパネル（フリック＆トグル両対応） -->
         <div id="kana-keypad-panel" class="hidden pt-2.5 border-t border-slate-200">
           <div class="max-w-lg mx-auto bg-slate-100 rounded-2xl p-2.5 sm:p-3 border border-blue-300 shadow-inner space-y-2">
@@ -334,12 +336,12 @@
       <!-- プリント未選択時のトップ画面 -->
       <div id="top-welcome-screen" class="bg-white rounded-3xl p-8 sm:p-14 shadow-sm border border-slate-200 text-center flex flex-col items-center justify-center min-h-[420px]">
         <!-- 指さしイラスト（SVG） -->
-        <div class="w-24 h-24 sm:w-28 sm:h-28 mb-5 rounded-full bg-amber-50 border-4 border-amber-200 flex items-center justify-center shadow-inner animate-bounce">
+        <button id="print-selector-prompt" type="button" onclick="openPrintSelector()" oncontextmenu="event.preventDefault(); return false;" aria-label="プリントをえらぶ" style="-webkit-touch-callout:none; user-select:none; -webkit-user-select:none; touch-action:manipulation;" class="w-24 h-24 sm:w-28 sm:h-28 mb-5 rounded-full bg-amber-50 border-4 border-amber-200 flex items-center justify-center shadow-inner animate-bounce cursor-pointer hover:bg-amber-100 active:scale-95 focus:outline-none focus:ring-4 focus:ring-amber-300 select-none">
           <svg viewBox="0 0 80 80" class="w-16 h-16" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M40 12C36.6863 12 34 14.6863 34 18V38.5L28.8 34.6C26.25 32.65 22.5 33.1 20.5 35.6C18.6 38 19 41.5 21.3 43.4L34.5 55.5C37.5 58.3 41.4 60 45.5 60H52C59.732 60 66 53.732 66 46V35C66 32.2386 63.7614 30 61 30C59.8 30 58.7 30.4 57.8 31.1C57.2 28.8 55.1 27 52.5 27C51.2 27 50 27.5 49.1 28.3C48.3 26.4 46.4 25 44.2 25C43.4 25 42.6 25.2 42 25.5V18C42 14.6863 39.3137 12 40 12Z" fill="#FDBA74" stroke="#EA580C" stroke-width="3.5" stroke-linejoin="round"/>
             <path d="M40 5V9M27 9L30 12M53 9L50 12" stroke="#F59E0B" stroke-width="3.5" stroke-linecap="round"/>
           </svg>
-        </div>
+        </button>
         <div class="space-y-2.5 text-base sm:text-xl font-extrabold text-slate-700 leading-relaxed">
           <p>上の「プリントをえらぶ」から プリントを えらんでね！</p>
           <p>じぶんの 学年や ふくしゅうしたい プリントを えらべるよ。</p>
@@ -566,16 +568,16 @@
             <button type="button" onclick="generateTeacherGasCode()" class="px-3 py-2 rounded-lg bg-indigo-700 text-white text-xs font-extrabold">🔐 キーを作成してGASコードを表示</button>
             <textarea id="teacher-gas-code" readonly class="hidden w-full h-64 rounded-lg border border-slate-300 p-3 font-mono text-[11px]"></textarea>
             <p id="teacher-gas-code-help" class="hidden text-[11px] text-slate-600">表示されたコードをすべてコピーし、Apps Scriptのコード画面へ貼り付けて保存してください。</p>
-            <p class="text-[11px] text-slate-600">先生ごとに作成したスプレッドシートのGAS URLと閲覧キーを登録します。児童用リンクには閲覧キーを含めません。登録後、児童用リンクをコピーし直して配付してください。</p>
+            <p class="text-[11px] text-slate-600">先生ごとに作成したスプレッドシートのGAS URLと閲覧キーを登録します。児童は学校のGoogleアカウントで開き、最初に出席番号を一度だけ登録します。</p>
           </div>
               <aside class="rounded-xl border border-slate-200 bg-white p-4 text-xs leading-relaxed text-slate-700">
                 <h3 class="mb-3 text-sm font-extrabold text-slate-800">設定の手順</h3>
                 <ol class="space-y-3">
                   <li><span class="font-extrabold text-indigo-700">① スプレッドシートを作る</span><br>ご自分のGoogleスプレッドシートを開き、「拡張機能」→「Apps Script」を選びます。</li>
                   <li><span class="font-extrabold text-indigo-700">② キー入りコードを作る</span><br>左側の「キーを作成してGASコードを表示」を押し、表示されたコードをすべてコピーしてApps Scriptに貼り付け、保存します。</li>
-                  <li><span class="font-extrabold text-indigo-700">③ ウェブアプリとして公開する</span><br>Apps Scriptで「デプロイ」→「新しいデプロイ」→種類「ウェブアプリ」を選びます。実行ユーザーは「自分」にします。アクセス範囲は学校の方針に従ってください。児童がログインせず送信する設定では「全員」が必要です。</li>
+                  <li><span class="font-extrabold text-indigo-700">③ ウェブアプリとして公開する</span><br>Apps Scriptで「デプロイ」→「新しいデプロイ」→種類「ウェブアプリ」を選びます。実行ユーザーは「自分」にします。アクセス範囲は、児童が使う学校Googleアカウントの組織内に限定してください。学校の管理者設定によってはアカウント照合が使えない場合があります。</li>
                   <li><span class="font-extrabold text-indigo-700">④ URLを登録する</span><br>デプロイ後に表示されるウェブアプリURLを左側に貼り、「保存・接続」を押します。キーは②で自動入力されています。</li>
-                  <li><span class="font-extrabold text-indigo-700">⑤ 児童用リンクを配る</span><br>接続後、下の「児童に送るアドレス」をコピーし直して配付します。担任用リンクには閲覧キーが含まれるため、児童には渡さないでください。</li>
+                  <li><span class="font-extrabold text-indigo-700">⑤ 児童用リンクを配る</span><br>児童用リンクをクラス全員に配ります。児童は初回だけ出席番号を登録します。担任用リンクは児童に渡さないでください。</li>
                 </ol>
                 <p class="mt-3 rounded-lg bg-amber-50 p-2 text-[11px] text-amber-900">最初はテスト用データで動作を確認してください。実際の児童情報を扱う前に、学校の情報管理ルールを確認しましょう。</p>
               </aside>
@@ -592,6 +594,7 @@
                   ▶ この画面で動作テスト
                 </button>
               </div>
+              <p class="text-[11px] text-slate-500">クラス共通リンクです。児童は学校アカウントと初回登録した出席番号で自動判別されます。</p>
               <div class="flex items-center gap-1.5">
                 <input id="generated-student-url" type="text" readonly class="flex-1 min-w-0 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-num text-slate-700 focus:outline-none" />
                 <button type="button" onclick="copyGeneratedUrl('generated-student-url', '児童配付用アドレスを コピーしました！')" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-extrabold shadow-sm shrink-0 transition">
@@ -1595,9 +1598,13 @@
     let gasRecords = [];
     let gasEndpoint = '';
     let gasTeacherKey = '';
+    let gasStudentRecords = [];
+    let gasStudentLoading = false;
+    let gasStudentLastLoadedAt = 0;
     let gasLastLoadedAt = 0;
     let gasLoading = false;
     let isStudentOnlyView = false;         // 児童配付用アドレスから開かれた場合は担任ダッシュボードを非表示
+    let printSelectorIsOpen = false;
 
     function createEmptyAnswerState() {
       return {
@@ -1756,6 +1763,24 @@
           teacherGroups[item.group].appendChild(topt);
         }
       });
+    }
+
+    function openPrintSelector() {
+      const select = document.getElementById('print-select');
+      if (!select || select.disabled) return;
+      if (printSelectorIsOpen) {
+        printSelectorIsOpen = false;
+        select.blur();
+        return;
+      }
+      printSelectorIsOpen = true;
+      select.focus();
+      try {
+        if (typeof select.showPicker === 'function') select.showPicker();
+        else select.click();
+      } catch (e) {
+        select.click();
+      }
     }
 
     // 学年ごとの選択可能な最大プリントIDを返す（例：2年なら「2年3学期まで」の№15まで許可し、№16「3年1学期」以上は選択不可）
@@ -1952,38 +1977,17 @@
       const key = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
       setGasTeacherKey(key, true);
       const lines = [
-        "const SHEET_NAME = '回答';",
         "const TEACHER_READ_KEY = '" + key + "';",
-        'function doPost(e) {',
-        "  const data = JSON.parse(e.postData.contents || '{}');",
-        "  getSheet_().appendRow([new Date(),data.classCode||'',data.grade||'',data.cls||'',data.num||'',data.name||'',data.printTitle||'',data.score??'',data.correctCount??'',data.totalCount??'',(data.weakUnits||[]).join('、'),data.id||'',JSON.stringify(data)]);",
-        '  return json_({success:true});',
-        '}',
-        'function doGet(e) {',
-        '  const p = (e && e.parameter) || {};',
-        "  if (p.action !== 'list') return json_({success:true,message:'ready'});",
-        "  const callback = String(p.callback || '');",
-        '  const validCallback = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(callback);',
-        '  if (p.key !== TEACHER_READ_KEY) {',
-        "    const denied = JSON.stringify({error:'unauthorized'});",
-        "    if (validCallback) return ContentService.createTextOutput(callback+'('+denied+');').setMimeType(ContentService.MimeType.JAVASCRIPT);",
-        "    return json_({error:'unauthorized'});",
-        '  }',
-        "  const rows = getSheet_().getDataRange().getValues().slice(1).filter(r=>String(r[1]||'')===String(p.classCode||''));",
-        '  const records = rows.map(r=>{try{return JSON.parse(r[12]);}catch(err){return null;}}).filter(Boolean);',
-        '  records.sort((a,b)=>(b.createdAtMs||0)-(a.createdAtMs||0));',
-        '  const payload = JSON.stringify(records);',
-        "  if (validCallback) return ContentService.createTextOutput(callback+'('+payload+');').setMimeType(ContentService.MimeType.JAVASCRIPT);",
-        '  return json_(records);',
-        '}',
-        'function getSheet_() {',
-        '  const ss = SpreadsheetApp.getActiveSpreadsheet();',
-        "  let sh = ss.getSheetByName(SHEET_NAME);",
-        '  if (!sh) sh = ss.insertSheet(SHEET_NAME);',
-        "  if (sh.getLastRow()===0) sh.appendRow(['送信日時','学級コード','学年','組','出席番号','氏名','プリント名','得点','正解数','問題数','つまずき単元','記録ID','記録JSON']);",
-        '  return sh;',
-        '}',
-        'function json_(value) { return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON); }'
+        "const ANSWER_SHEET = '回答'; const STUDENT_SHEET = '児童';",
+        "function email_(){return String(Session.getActiveUser().getEmail()||'').trim().toLowerCase();}",
+        "function doPost(e){try{const d=JSON.parse(e.postData.contents||'{}');const email=email_();if(!email)return json_({error:'no_email'});",
+        "if(d.action==='registerStudent'){const num=String(d.num||'').trim();if(!d.classCode||!num)return json_({error:'missing_fields'});const sh=students_(),v=sh.getDataRange().getValues();const other=v.find((r,i)=>i>0&&String(r[1])===String(d.classCode)&&String(r[4])===num&&String(r[0]).toLowerCase()!==email);if(other)return json_({error:'number_taken'});const own=v.findIndex((r,i)=>i>0&&String(r[0]).toLowerCase()===email&&String(r[1])===String(d.classCode));const row=[email,String(d.classCode),d.grade||'',d.cls||'',num,d.name||'',new Date()];if(own>0)sh.getRange(own+1,1,1,row.length).setValues([row]);else sh.appendRow(row);return json_({success:true});}",
+        "const s=student_(email,String(d.classCode||''));if(!s)return json_({error:'not_registered'});d.grade=s[2];d.cls=s[3];d.num=s[4];d.name=s[5];d.studentEmail=email;answers_().appendRow([new Date(),d.classCode,d.grade,d.cls,d.num,d.name,d.printTitle||'',d.score??'',d.correctCount??'',d.totalCount??'',(d.weakUnits||[]).join('、'),d.id||'',JSON.stringify(d)]);return json_({success:true});}catch(err){return json_({error:String(err)});}}",
+        "function doGet(e){const p=(e&&e.parameter)||{},cb=String(p.callback||''),valid=/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(cb);let out;if(p.action==='profile'||p.action==='mine'){const email=email_();if(!email)out={error:'no_email'};else{const s=student_(email,String(p.classCode||''));if(p.action==='profile')out=s?{registered:true,num:s[4],grade:s[2],cls:s[3],name:s[5]}:{registered:false};else if(!s)out=[];else out=answers_().getDataRange().getValues().slice(1).map(r=>{try{return JSON.parse(r[12])}catch(x){return null}}).filter(r=>r&&String(r.classCode)===String(p.classCode)&&String(r.studentEmail||'').toLowerCase()===email).sort((a,b)=>(b.createdAtMs||0)-(a.createdAtMs||0));}}else if(p.action==='list'){if(p.key!==TEACHER_READ_KEY)out={error:'unauthorized'};else out=answers_().getDataRange().getValues().slice(1).filter(r=>String(r[1]||'')===String(p.classCode||'')).map(r=>{try{return JSON.parse(r[12])}catch(x){return null}}).filter(Boolean).sort((a,b)=>(b.createdAtMs||0)-(a.createdAtMs||0));}else out={success:true,message:'ready'};return valid?ContentService.createTextOutput(cb+'('+JSON.stringify(out)+');').setMimeType(ContentService.MimeType.JAVASCRIPT):json_(out);}",
+        "function student_(email,code){return students_().getDataRange().getValues().slice(1).find(r=>String(r[0]).toLowerCase()===email&&String(r[1])===code)||null;}",
+        "function students_(){const s=SpreadsheetApp.getActiveSpreadsheet();let sh=s.getSheetByName(STUDENT_SHEET);if(!sh)sh=s.insertSheet(STUDENT_SHEET);if(!sh.getLastRow())sh.appendRow(['Googleアカウント','学級コード','学年','組','出席番号','氏名','登録日時']);return sh;}",
+        "function answers_(){const s=SpreadsheetApp.getActiveSpreadsheet();let sh=s.getSheetByName(ANSWER_SHEET);if(!sh)sh=s.insertSheet(ANSWER_SHEET);if(!sh.getLastRow())sh.appendRow(['送信日時','学級コード','学年','組','出席番号','氏名','プリント名','得点','正解数','問題数','つまずき単元','記録ID','記録JSON']);return sh;}",
+        "function json_(v){return ContentService.createTextOutput(JSON.stringify(v)).setMimeType(ContentService.MimeType.JSON);}"
       ];
       const box = document.getElementById('teacher-gas-code');
       if (box) { box.value = lines.join('\n'); box.classList.remove('hidden'); }
@@ -2031,9 +2035,45 @@
       script.src = gasEndpoint + '?' + q.toString();
       document.head.appendChild(script);
     }
+    function refreshGasStudentRecords(force = false) {
+      if (!gasEndpoint || !activeClassCode || !isStudentOnlyView || gasStudentLoading || (!force && Date.now() - gasStudentLastLoadedAt < 20000)) return;
+      gasStudentLoading = true;
+      const cb = 'studentRecordsCb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const script = document.createElement('script');
+      let timer;
+      const finish = (ok, rows) => {
+        clearTimeout(timer); delete window[cb]; script.remove(); gasStudentLoading = false; gasStudentLastLoadedAt = Date.now();
+        if (ok && Array.isArray(rows)) {
+          gasStudentRecords = rows;
+          const byId = new Map();
+          [...historyRecords, ...gasStudentRecords].forEach(rec => { if (rec && rec.id) byId.set(rec.id, rec); });
+          historyRecords = Array.from(byId.values()).sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          renderRecordView();
+        }
+      };
+      window[cb] = rows => finish(true, rows);
+      script.onerror = () => finish(false, []);
+      timer = setTimeout(() => finish(false, []), 12000);
+      const q = new URLSearchParams({ action: 'mine', classCode: activeClassCode, callback: cb });
+      script.src = gasEndpoint + '?' + q.toString();
+      document.head.appendChild(script);
+    }
+    function loadStudentProfile() {
+      if (!gasEndpoint || !activeClassCode || !isStudentOnlyView) return;
+      const card=document.getElementById('student-registration-card'), message=document.getElementById('student-registration-message');
+      if(card)card.classList.remove('hidden'); if(message)message.textContent='学校のGoogleアカウントを確認しています…';
+      const cb='studentProfileCb_'+Date.now()+'_'+Math.random().toString(36).slice(2,7), script=document.createElement('script'); let timer;
+      const done=profile=>{clearTimeout(timer);delete window[cb];script.remove();if(!profile||profile.error){if(message)message.textContent='学校のGoogleアカウントを確認できません。学校アカウントで開いているか、先生に確認してください。';return;}
+        if(profile.registered){const n=document.getElementById('student-number');if(n)n.value=profile.num;const g=document.getElementById('student-grade');if(g&&profile.grade)g.value=profile.grade;const c=document.getElementById('student-class');if(c&&profile.cls)c.value=profile.cls;const nm=document.getElementById('student-name');if(nm&&profile.name)nm.value=profile.name;saveStudentMeta();if(card)card.classList.add('hidden');refreshGasStudentRecords(true);}
+        else if(message)message.textContent='初回だけ、上の「しゅっせきばんごう」を選んで登録してください。次回から自動で本人の記録を読み込みます。'};
+      window[cb]=done;script.onerror=()=>done({error:'network'});timer=setTimeout(()=>done({error:'timeout'}),12000);script.src=gasEndpoint+'?'+new URLSearchParams({action:'profile',classCode:activeClassCode,callback:cb});document.head.appendChild(script);
+    }
+    function registerStudentNumber(){const num=document.getElementById('student-number')?.value||'';if(!num){showToast('しゅっせきばんごうを えらんでください');return;}if(!gasEndpoint||!activeClassCode){showToast('先生に配付リンクと接続設定を確認してください');return;}const btn=document.getElementById('student-registration-button');if(btn)btn.disabled=true;
+      fetch(gasEndpoint,{method:'POST',mode:'no-cors',credentials:'include',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'registerStudent',classCode:activeClassCode,num,grade:document.getElementById('student-grade')?.value||'',cls:document.getElementById('student-class')?.value||'',name:document.getElementById('student-name')?.value||''})}).then(()=>setTimeout(()=>{if(btn)btn.disabled=false;loadStudentProfile();},1500)).catch(()=>{if(btn)btn.disabled=false;showToast('登録できませんでした。先生に確認してください');});}
+
     function sendRecordToGas(record) {
       if (!gasEndpoint) return;
-      fetch(gasEndpoint, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(record) })
+      fetch(gasEndpoint, { method: 'POST', mode: 'no-cors', credentials: 'include', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(record) })
         .then(() => { const el = document.getElementById('gas-connection-status'); if (el) el.textContent = '結果の送信処理を行いました。担任画面で「結果を更新」してください。'; })
         .catch(err => console.warn('GAS送信エラー', err));
     }
@@ -2193,10 +2233,6 @@
         const tcSel = document.getElementById('teacher-preset-class');
         if (tcSel) tcSel.value = urlClass;
       }
-      if (urlGrade || urlClass) {
-        saveStudentMeta();
-      }
-
       // 児童配信用アドレスから開かれた場合は、学年・組を変更できないように固定する
       if (isStudentOnlyView) {
         const gSel = document.getElementById('student-grade');
@@ -2233,6 +2269,7 @@
     }
 
     function selectPrint(val) {
+      printSelectorIsOpen = false;
       const welcome = document.getElementById('top-welcome-screen');
       const workspace = document.getElementById('study-workspace');
       const badge = document.getElementById('active-print-badge');
@@ -2947,23 +2984,34 @@
       renderProblems();
     }
 
+    function getAnswerModeFirstValue(st) {
+      if (!st) return '';
+      if (st.mode === 'amari') return String(st.q || '').trim();
+      if (st.mode === 'fraction') return String(st.num || '').trim();
+      if (st.mode === 'mixed') return String(st.whole || st.num || '').trim();
+      if (st.mode === 'ratio') return String(st.left || '').trim();
+      return String(st.val || '').trim();
+    }
+
     function toggleAnswerMode(qIdx, targetType, newMode) {
       const st = getTargetAnswerState(qIdx, targetType);
       if (!st) return;
+      const firstValue = getAnswerModeFirstValue(st);
 
       if (targetType === 'main' && answerHistoryStacks[qIdx]) {
         answerHistoryStacks[qIdx].push(JSON.parse(JSON.stringify(st)));
       }
 
       if (st.mode === newMode) {
+        if (firstValue) st.val = firstValue;
         st.mode = 'single';
         st.activePart = 'val';
       } else {
         st.mode = newMode;
-        if (newMode === 'amari') st.activePart = 'q';
-        else if (newMode === 'fraction') st.activePart = 'num';
-        else if (newMode === 'mixed') st.activePart = 'whole';
-        else if (newMode === 'ratio') st.activePart = 'left';
+        if (newMode === 'amari') { if (firstValue) st.q = firstValue; st.activePart = 'q'; }
+        else if (newMode === 'fraction') { if (firstValue) st.num = firstValue; st.activePart = 'num'; }
+        else if (newMode === 'mixed') { if (firstValue) st.whole = firstValue; st.activePart = 'whole'; }
+        else if (newMode === 'ratio') { if (firstValue) st.left = firstValue; st.activePart = 'left'; }
         else st.activePart = 'val';
       }
 
@@ -2976,6 +3024,8 @@
     function resetOrUndoAnswer(qIdx, targetType) {
       const st = getTargetAnswerState(qIdx, targetType);
       if (!st) return;
+      const firstValue = getAnswerModeFirstValue(st);
+      if (firstValue) st.val = firstValue;
       st.mode = 'single';
       st.activePart = 'val';
       if (answerHistoryStacks[qIdx]) {
@@ -4657,6 +4707,7 @@
     }
 
     function renderRecordView() {
+      refreshGasStudentRecords(false);
       const gradeVal = document.getElementById('student-grade')?.value || '';
       const classVal = document.getElementById('student-class')?.value || '';
       const numVal = document.getElementById('student-number')?.value || '';
@@ -6072,7 +6123,28 @@ Design style:
       initMemoCanvas();
       applyUrlParametersOnLoad();
       updateTeacherShareUrls();
+      if (isStudentOnlyView) loadStudentProfile();
+      document.addEventListener('pointerdown', event => {
+        if (printSelectorIsOpen && !event.target.closest('#print-selector-prompt') && !event.target.closest('#print-select')) printSelectorIsOpen = false;
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') printSelectorIsOpen = false;
+      });
     });
+  </script>
+
+  <!-- 長押し・右クリック・ダブルタップによるブラウザメニュー等を抑止 -->
+  <script>
+    // ページ全体でコンテキストメニューを表示しない
+    document.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      return false;
+    }, true);
+
+    // ダブルクリック／ダブルタップ由来の選択動作を抑止
+    document.addEventListener('dblclick', (event) => {
+      event.preventDefault();
+    }, true);
   </script>
 
   <!-- Firebaseモジュール（環境変数 __firebase_config が存在するWeb公開環境で自動連携） -->
