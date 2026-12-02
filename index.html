@@ -544,6 +544,12 @@
             </div>
           </div>
 
+          <details id="gas-setup-details" class="rounded-xl border border-slate-200 bg-slate-50 p-2">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-bold text-red-700 hover:bg-slate-100">
+              <span>⚙ 初めて設定する方へ</span>
+              <span id="gas-setup-badge" class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px]">未設定</span>
+            </summary>
+            <div class="mt-2 grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
           <div class="rounded-xl bg-white border border-emerald-200 p-3 space-y-2">
             <label for="teacher-gas-url" class="block text-xs font-extrabold text-emerald-900">④ あなた専用の結果保存先（GASウェブアプリURL）</label>
             <div class="flex flex-wrap gap-2">
@@ -557,8 +563,21 @@
             <textarea id="teacher-gas-code" readonly class="hidden w-full h-64 rounded-lg border border-slate-300 p-3 font-mono text-[11px]"></textarea>
             <p id="teacher-gas-code-help" class="hidden text-[11px] text-slate-600">表示されたコードをすべてコピーし、Apps Scriptのコード画面へ貼り付けて保存してください。</p>
             <p class="text-[11px] text-slate-600">先生ごとに作成したスプレッドシートのGAS URLと閲覧キーを登録します。児童用リンクには閲覧キーを含めません。登録後、児童用リンクをコピーし直して配付してください。</p>
-            <p id="gas-connection-status" class="text-[11px] font-bold text-slate-600">GAS未設定：結果は端末内だけに保存されます。</p>
           </div>
+              <aside class="rounded-xl border border-slate-200 bg-white p-4 text-xs leading-relaxed text-slate-700">
+                <h3 class="mb-3 text-sm font-extrabold text-slate-800">設定の手順</h3>
+                <ol class="space-y-3">
+                  <li><span class="font-extrabold text-indigo-700">① スプレッドシートを作る</span><br>ご自分のGoogleスプレッドシートを開き、「拡張機能」→「Apps Script」を選びます。</li>
+                  <li><span class="font-extrabold text-indigo-700">② キー入りコードを作る</span><br>左側の「キーを作成してGASコードを表示」を押し、表示されたコードをすべてコピーしてApps Scriptに貼り付け、保存します。</li>
+                  <li><span class="font-extrabold text-indigo-700">③ ウェブアプリとして公開する</span><br>Apps Scriptで「デプロイ」→「新しいデプロイ」→種類「ウェブアプリ」を選びます。実行ユーザーは「自分」にします。アクセス範囲は学校の方針に従ってください。児童がログインせず送信する設定では「全員」が必要です。</li>
+                  <li><span class="font-extrabold text-indigo-700">④ URLを登録する</span><br>デプロイ後に表示されるウェブアプリURLを左側に貼り、「保存・接続」を押します。キーは②で自動入力されています。</li>
+                  <li><span class="font-extrabold text-indigo-700">⑤ 児童用リンクを配る</span><br>接続後、下の「児童に送るアドレス」をコピーし直して配付します。担任用リンクには閲覧キーが含まれるため、児童には渡さないでください。</li>
+                </ol>
+                <p class="mt-3 rounded-lg bg-amber-50 p-2 text-[11px] text-amber-900">最初はテスト用データで動作を確認してください。実際の児童情報を扱う前に、学校の情報管理ルールを確認しましょう。</p>
+              </aside>
+            </div>
+          </details>
+          <p id="gas-connection-status" class="px-1 text-[11px] font-bold text-slate-500">GAS未設定：結果は端末内だけに保存されます。</p>
           <!-- 生成された配付用URL＆担任用管理URL -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
             <!-- 児童に送るアドレス -->
@@ -1904,6 +1923,10 @@
       updateTeacherShareUrls();
       const status = document.getElementById('gas-connection-status');
       if (status) status.textContent = gasEndpoint ? '接続先を設定しました。児童用リンクをコピーし直してください。' : 'GAS未設定：結果は端末内だけに保存されます。';
+      const badge = document.getElementById('gas-setup-badge');
+      if (badge) badge.textContent = gasEndpoint ? '接続先設定済み' : '未設定';
+      const panel = document.getElementById('gas-setup-details');
+      if (panel && gasEndpoint) panel.open = false;
     }
     function setGasTeacherKey(value, save = true) {
       gasTeacherKey = String(value || '').trim();
@@ -1985,8 +2008,17 @@
       const finish = (ok, rows) => {
         clearTimeout(timer); delete window[cb]; script.remove(); gasLoading = false; gasLastLoadedAt = Date.now();
         const status = document.getElementById('gas-connection-status');
-        if (ok && Array.isArray(rows)) { gasRecords = rows; if (status) status.textContent = 'GASから ' + gasRecords.length + ' 件を読み込みました。'; renderTeacherView(); }
-        else if (status) status.textContent = '読み込み失敗：URL、閲覧キー、GASの公開設定を確認してください。';
+        if (ok && Array.isArray(rows)) {
+          gasRecords = rows;
+          if (status) status.textContent = 'GASから ' + gasRecords.length + ' 件を読み込みました。';
+          const badge = document.getElementById('gas-setup-badge');
+          if (badge) badge.textContent = '接続確認済み';
+          renderTeacherView();
+        } else {
+          if (status) status.textContent = '読み込み失敗：URL、閲覧キー、GASの公開設定を確認してください。';
+          const badge = document.getElementById('gas-setup-badge');
+          if (badge) badge.textContent = '要確認';
+        }
       };
       window[cb] = rows => finish(true, rows);
       script.onerror = () => finish(false, []);
@@ -6030,6 +6062,8 @@ Design style:
       loadSavedClassCode();
       loadSavedGasEndpoint();
       loadSavedGasTeacherKey();
+      const gasSetupPanel = document.getElementById('gas-setup-details');
+      if (gasSetupPanel) gasSetupPanel.open = !gasEndpoint;
       initKanaKeypad();
       initMemoCanvas();
       applyUrlParametersOnLoad();
