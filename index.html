@@ -5,9 +5,6 @@
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>計算ばっちりプリントアプリ</title>
-  <meta property="og:title" content="計算ばっちりプリントアプリ">
-    <meta property="og:description" content="【算数】苦手を見つけて効果的に復習できる計算ばっちりプリントのアプリ版です。">
-    <meta property="og:type" content="website">
   <!-- ＋－×÷を使ったかわいいファビコン（タブアイコン） -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='16' fill='%23ffffff' stroke='%23cbd5e1' stroke-width='3'/%3E%3Crect x='7' y='7' width='23' height='23' rx='7' fill='%23ff6b6b'/%3E%3Cpath d='M18.5 12.5v12M12.5 18.5h12' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Crect x='34' y='7' width='23' height='23' rx='7' fill='%234ecdc4'/%3E%3Cpath d='M39.5 18.5h12' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Crect x='7' y='34' width='23' height='23' rx='7' fill='%23ffd166'/%3E%3Cpath d='M14 41l9 9M23 41l-9 9' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Crect x='34' y='34' width='23' height='23' rx='7' fill='%235c7cfa'/%3E%3Cpath d='M39.5 45.5h12' stroke='%23fff' stroke-width='3.5' stroke-linecap='round'/%3E%3Ccircle cx='45.5' cy='40.2' r='2.1' fill='%23fff'/%3E%3Ccircle cx='45.5' cy='50.8' r='2.1' fill='%23fff'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -575,7 +572,7 @@
             <div class="rounded-xl bg-white border border-emerald-200 p-3 space-y-2">
               <label for="teacher-gas-url" class="block text-xs font-extrabold text-emerald-900">④ あなた専用の結果保存先（GASウェブアプリURL）</label>
               <div class="flex flex-wrap gap-2">
-                <input id="teacher-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 min-w-0 rounded-lg border border-emerald-300 px-3 py-2 text-xs font-num" />
+              <input id="teacher-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec または学校ドメイン用URL" class="flex-1 min-w-0 rounded-lg border border-emerald-300 px-3 py-2 text-xs font-num" />
                 <button type="button" onclick="saveGasEndpoint()" class="px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-extrabold">保存・接続</button>
                 <button type="button" onclick="refreshGasTeacherRecords(true)" class="px-3 py-2 rounded-lg bg-slate-700 text-white text-xs font-extrabold">結果を更新</button>
               </div>
@@ -2013,7 +2010,12 @@
       const value = document.getElementById('teacher-gas-url')?.value.trim() || '';
       const key = document.getElementById('teacher-gas-key')?.value.trim() || '';
       let valid = false;
-      try { const u = new URL(value); valid = u.origin === 'https://script.google.com' && u.pathname.startsWith('/macros/s/') && u.pathname.endsWith('/exec'); } catch (e) {}
+      try {
+        const u = new URL(value);
+        const standardPath = /^\/macros\/s\/[^/]+\/exec\/?$/.test(u.pathname);
+        const workspacePath = /^\/a\/macros\/[^/]+\/s\/[^/]+\/exec\/?$/.test(u.pathname);
+        valid = u.origin === 'https://script.google.com' && (standardPath || workspacePath);
+      } catch (e) {}
       if (value && !valid) { showToast('GASウェブアプリURLを確認してください'); return; }
       if (value && !key) { showToast('担任用閲覧キーも入力してください'); return; }
       setGasTeacherKey(key, true);
